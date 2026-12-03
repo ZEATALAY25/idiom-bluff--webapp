@@ -1,0 +1,9 @@
+{
+  "name": "idiom-bluff-everyday-talk",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Idiom Bluff: Everyday Talk — AI Speaking Game with Server-Side Gemini API, Login/Guest Mode, and Global Leaderboard",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
