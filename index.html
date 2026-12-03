@@ -1,0 +1,2523 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Idiom Bluff: Everyday Talk — AI Speaking Web App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-th: 'Prompt', sans-serif;
+      --font-en: 'Plus Jakarta Sans', 'Prompt', sans-serif;
+    }
+    body {
+      font-family: var(--font-th);
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+      min-height: 100vh;
+      color: #f8fafc;
+    }
+    .font-en { font-family: var(--font-en); }
+    .glass {
+      background: rgba(30, 41, 59, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.88); opacity: 0; }
+      70% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes floatUp {
+      0% { transform: translateY(18px) scale(0.9); opacity: 0; }
+      20% { transform: translateY(0) scale(1.05); opacity: 1; }
+      80% { transform: translateY(-8px) scale(1); opacity: 1; }
+      100% { transform: translateY(-28px) scale(0.95); opacity: 0; }
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .animate-pop { animation: popIn 0.28s ease-out forwards; }
+    .animate-combo { animation: floatUp 2.2s ease-out forwards; }
+    .mic-recording { animation: pulseRing 1.3s infinite; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15,23,42,0.4); border-radius: 99px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 99px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.55); }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 glass border-b border-slate-700/60">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="showView('dashboard')">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center text-xl shadow-lg shadow-indigo-500/30">
+          🗣️
+        </div>
+        <div>
+          <h1 class="font-en font-extrabold text-lg leading-tight tracking-tight text-white">
+            Idiom Bluff <span class="text-indigo-400 text-sm font-semibold">Everyday Talk</span>
+          </h1>
+          <p class="text-xs text-slate-400">พูดให้เนียน เซียนทุกสถานการณ์ชีวิตประจำวัน</p>
+        </div>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-2">
+        <!-- Server AI Status Pill (Read-only for players — no API key needed!) -->
+        <div id="aiStatusPill"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-slate-800/80 border-slate-600 text-slate-300">
+          <span id="aiStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="aiStatusText">กำลังเชื่อมต่อระบบ...</span>
+        </div>
+
+        <!-- User Profile / Login Button -->
+        <button id="userProfileBtn" onclick="openAuthModal()"
+          class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/40 text-indigo-100 transition">
+          <span id="headerUserIcon">👤</span>
+          <span id="headerUserName" class="max-w-[130px] truncate">เข้าสู่ระบบ / Guest</span>
+          <span id="headerUserBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded-full bg-slate-900/70 text-slate-300">Guest</span>
+        </button>
+
+        <!-- Back to Dashboard button (visible during gameplay/report) -->
+        <button id="navBackBtn" onclick="confirmExitToDashboard()"
+          class="hidden px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">
+          ← กลับหน้าหลัก
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-6xl mx-auto px-4 py-6">
+
+    <!-- ===================== DASHBOARD VIEW ===================== -->
+    <section id="view-dashboard" class="space-y-6 animate-pop">
+
+      <!-- Hero Banner & Controls -->
+      <div class="glass rounded-2xl p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
+        <div class="relative z-10">
+          <div class="flex items-center flex-wrap gap-2 mb-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 text-xs font-medium">
+              ✨ 4 ภารกิจ • 12 ด่าน • 36 สำนวน
+            </span>
+            <button onclick="switchDashboardTab('leaderboard')" id="heroRankPill"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold hover:bg-amber-500/30 transition">
+              🏆 อันดับของคุณ: <span id="heroRankText">กำลังโหลด...</span>
+            </button>
+          </div>
+          <h2 class="text-2xl md:text-3xl font-bold text-white">
+            <span id="heroGreeting">ยินดีต้อนรับสู่ Idiom Bluff!</span>
+          </h2>
+          <p class="text-sm text-slate-300 mt-1 max-w-2xl">
+            ฝึกพูดภาษาอังกฤษด้วยสำนวนในชีวิตจริงกับ AI โดยตรง ไม่ต้องตั้งค่าใดๆ สะสมดาวและสำนวนเพื่อไต่อันดับบน <strong>Leaderboard</strong>
+          </p>
+        </div>
+
+        <div class="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
+          <label class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800/80 border border-slate-700 cursor-pointer text-xs text-slate-200 hover:border-indigo-400/50 transition">
+            <input type="checkbox" id="demoModeToggle" onchange="toggleDemoMode()" class="accent-indigo-500 w-4 h-4 rounded">
+            <span>🔓 ปลดล็อกทุกด่าน</span>
+          </label>
+          <button onclick="openAuthModal()"
+            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/30 transition">
+            👤 บัญชี / เปลี่ยนชื่อ
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Stats Grid -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400 flex items-center justify-between">
+            <span>ดาวสะสมทั้งหมด</span><span>⭐</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="statStars" class="font-en text-2xl md:text-3xl font-extrabold text-amber-400">0</span>
+            <span class="text-xs text-slate-400">/ 36</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full mt-2.5 overflow-hidden">
+            <div id="barStars" class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400 flex items-center justify-between">
+            <span>ด่านที่ผ่านแล้ว</span><span>🎯</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="statCleared" class="font-en text-2xl md:text-3xl font-extrabold text-emerald-400">0</span>
+            <span class="text-xs text-slate-400">/ 12</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full mt-2.5 overflow-hidden">
+            <div id="barCleared" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400 flex items-center justify-between">
+            <span>สำนวนที่ใช้สำเร็จ</span><span>🃏</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="statIdioms" class="font-en text-2xl md:text-3xl font-extrabold text-violet-400">0</span>
+            <span class="text-xs text-slate-400">/ 36</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full mt-2.5 overflow-hidden">
+            <div id="barIdioms" class="h-full bg-violet-400 rounded-full transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="glass rounded-2xl p-4">
+          <div class="text-xs text-slate-400 flex items-center justify-between">
+            <span>คะแนนจัดอันดับ</span><span>🏆</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="statScore" class="font-en text-2xl md:text-3xl font-extrabold text-cyan-400">0</span>
+            <span class="text-xs text-slate-400">pts</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-2">
+            ไม่ใช้คำใบ้: <strong id="statZeroHint" class="text-cyan-300">0</strong> ด่าน
+          </p>
+        </div>
+      </div>
+
+      <!-- Dashboard Tabs -->
+      <div class="flex items-center justify-between flex-wrap gap-3 border-b border-slate-700/70 pb-3">
+        <div class="flex items-center flex-wrap gap-2">
+          <button id="tabTasksBtn" onclick="switchDashboardTab('tasks')"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white transition">
+            📋 ภารกิจชีวิตประจำวัน (12 ด่าน)
+          </button>
+          <button id="tabLeaderboardBtn" onclick="switchDashboardTab('leaderboard')"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition">
+            🏆 อันดับผู้เล่น (Leaderboard)
+          </button>
+          <button id="tabVaultBtn" onclick="switchDashboardTab('vault')"
+            class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition">
+            📚 คลังสำนวน (36)
+          </button>
+        </div>
+        <button onclick="resetAllProgress()" class="text-xs text-slate-400 hover:text-rose-400 transition">
+          รีเซ็ตความคืบหน้าของฉัน
+        </button>
+      </div>
+
+      <!-- TAB 1: TASKS & LEVELS -->
+      <div id="dashTab-tasks" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- TAB 2: LEADERBOARD -->
+      <div id="dashTab-leaderboard" class="hidden space-y-5">
+        <div class="glass rounded-2xl p-4 md:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-lg text-white flex items-center gap-2">
+              🏆 ตารางจัดอันดับผู้เล่น (Global Leaderboard)
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">
+              สูตรคะแนน: (ดาว × 100) + (สำนวนที่ใช้เป็น × 25) + (ผ่านแบบไม่ใช้คำใบ้ × 50)
+              <span id="lbTotalPlayers" class="ml-2 text-indigo-300 font-semibold"></span>
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="lbSyncBadge" class="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+              กำลังเชื่อมต่อ...
+            </span>
+            <button onclick="fetchLeaderboard(true)"
+              class="px-3.5 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/40 text-xs font-semibold text-indigo-200 transition">
+              🔄 รีเฟรชอันดับ
+            </button>
+          </div>
+        </div>
+
+        <!-- Top 3 Podium -->
+        <div id="lbPodium" class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          <!-- Rendered by JS -->
+        </div>
+
+        <!-- Full Ranked Table -->
+        <div class="glass rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-700/80 bg-slate-900/60 text-[11px] uppercase tracking-wider text-slate-400">
+                  <th class="py-3 px-4 w-16 text-center">อันดับ</th>
+                  <th class="py-3 px-4">ผู้เล่น</th>
+                  <th class="py-3 px-4 text-right">คะแนนรวม</th>
+                  <th class="py-3 px-4 text-center">⭐ ดาว</th>
+                  <th class="py-3 px-4 text-center">🎯 ด่าน</th>
+                  <th class="py-3 px-4 text-center">🃏 สำนวน</th>
+                  <th class="py-3 px-4 text-center">🏆 0-Hint</th>
+                  <th class="py-3 px-4 text-right hidden sm:table-cell">เล่นล่าสุด</th>
+                </tr>
+              </thead>
+              <tbody id="lbTableBody" class="divide-y divide-slate-800/80 text-sm">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: IDIOM VAULT -->
+      <div id="dashTab-vault" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <input id="vaultSearch" type="text" oninput="renderVault()" placeholder="ค้นหาสำนวนภาษาอังกฤษ หรือความหมายภาษาไทย..."
+            class="w-full md:w-80 px-4 py-2 rounded-xl bg-slate-900/80 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500">
+          <div class="flex items-center gap-2 text-xs">
+            <button onclick="setVaultFilter('all')" id="vf-all" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white">ทั้งหมด</button>
+            <button onclick="setVaultFilter('mastered')" id="vf-mastered" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">ใช้เป็นแล้ว</button>
+            <button onclick="setVaultFilter('locked')" id="vf-locked" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300">ยังไม่เคยใช้</button>
+          </div>
+        </div>
+        <div id="vaultGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================== GAMEPLAY VIEW ===================== -->
+    <section id="view-game" class="hidden space-y-4 animate-pop relative">
+
+      <!-- Combo Floating Banner -->
+      <div id="comboBanner" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
+        <div class="px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-pink-500 text-white font-en font-extrabold text-lg shadow-2xl shadow-orange-500/40 border border-white/30">
+          🔥 IDIOM COMBO! +25 Trust
+        </div>
+      </div>
+
+      <!-- Top Scenario Header & Meters -->
+      <div class="glass rounded-2xl p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+        <!-- Character Info -->
+        <div class="lg:col-span-5 flex items-center gap-3.5">
+          <div id="npcAvatarBox" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500/30 to-violet-500/30 border border-indigo-400/40 flex items-center justify-center text-4xl shrink-0 relative">
+            <span id="npcEmoji">👨‍🏫</span>
+            <span id="npcMoodBadge" class="absolute -bottom-1.5 -right-1.5 text-sm bg-slate-900 border border-slate-700 rounded-full w-6 h-6 flex items-center justify-center">😐</span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="gameLevelBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">LV.1</span>
+              <h2 id="gameStageTitle" class="font-bold text-white text-base truncate">ชื่อด่าน</h2>
+            </div>
+            <p id="gameNpcRole" class="text-xs text-slate-300 mt-0.5">คู่สนทนา</p>
+            <p id="gameGoalText" class="text-[11px] text-amber-300/90 mt-1">🎯 เป้าหมาย: ทำค่าความเชื่อใจให้ถึง 80%</p>
+          </div>
+        </div>
+
+        <!-- Dual Meters -->
+        <div class="lg:col-span-5 grid grid-cols-2 gap-3">
+          <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-700/60">
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-emerald-300 font-medium">💚 ความเชื่อใจ (Trust)</span>
+              <span id="trustVal" class="font-en font-bold text-emerald-400">35%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div id="trustBar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500 rounded-full" style="width: 35%"></div>
+            </div>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-2.5 border border-slate-700/60">
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-rose-300 font-medium">❤️ ความอดทน (Patience)</span>
+              <span id="patienceVal" class="font-en font-bold text-rose-400">70%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div id="patienceBar" class="h-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-500 rounded-full" style="width: 70%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Audio Controls & Turn Counter -->
+        <div class="lg:col-span-2 flex lg:flex-col items-center lg:items-end justify-between gap-2">
+          <div class="text-xs text-slate-300 bg-slate-900/70 px-3 py-1 rounded-lg border border-slate-700">
+            เทิร์น <span id="turnCounter" class="font-en font-bold text-white">1</span> / <span id="maxTurnsDisplay">6</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="ttsToggleBtn" onclick="toggleAutoTTS()" title="เปิด/ปิดเสียงอ่านอัตโนมัติ"
+              class="px-2.5 py-1 rounded-lg text-xs bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 hover:bg-indigo-500/30 transition">
+              🔊 เสียง: เปิด
+            </button>
+            <button id="ttsSpeedBtn" onclick="cycleTTSSpeed()" title="ปรับความเร็วเสียงพูด"
+              class="px-2 py-1 rounded-lg text-xs bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition font-en">
+              1.0x
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Split Layout: Chat + Idiom Cards / Hints -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- LEFT: Chat Conversation + Input -->
+        <div class="lg:col-span-8 flex flex-col glass rounded-2xl overflow-hidden" style="min-height: 540px; max-height: 680px;">
+          <!-- Chat Log -->
+          <div id="chatLog" class="flex-1 p-4 space-y-3.5 overflow-y-auto custom-scroll"></div>
+
+          <!-- Coach Tip Bar -->
+          <div id="coachTipBox" class="hidden mx-4 mb-2 px-3.5 py-2 rounded-xl bg-indigo-950/80 border border-indigo-500/30 text-xs text-indigo-200 flex items-start gap-2">
+            <span class="text-base leading-none">🎓</span>
+            <div id="coachTipText" class="leading-relaxed"></div>
+          </div>
+
+          <!-- Progressive Hint Drawer -->
+          <div class="mx-4 mb-2 rounded-xl bg-slate-900/75 border border-slate-700/80 p-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-amber-300">💡 ตัวช่วยฝึกคิด (Progressive Hints)</span>
+                <span id="hintCounterBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">ใช้ไป 0 ครั้ง</span>
+              </div>
+              <button id="requestHintBtn" onclick="revealNextHint()"
+                class="px-3 py-1 rounded-lg text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/30 transition">
+                ขอคำใบ้ระดับ 1 (ไอเดียภาษาไทย)
+              </button>
+            </div>
+            <div id="hintsContainer" class="mt-2 space-y-2 hidden"></div>
+          </div>
+
+          <!-- Input Bar (Voice + Text) -->
+          <div class="p-3.5 bg-slate-900/90 border-t border-slate-700/70">
+            <div id="micStatusLine" class="hidden text-xs text-rose-400 mb-2 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+              <span id="micStatusText">กำลังฟังเสียงภาษาอังกฤษของคุณ... พูดได้เลยครับ</span>
+            </div>
+            <div class="flex items-end gap-2">
+              <button id="micBtn" onclick="toggleSpeechRecognition()" title="กดเพื่อพูดภาษาอังกฤษ"
+                class="w-11 h-11 shrink-0 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex items-center justify-center text-xl transition">
+                🎙️
+              </button>
+              <textarea id="playerInput" rows="2"
+                placeholder="พิมพ์คำตอบภาษาอังกฤษเอง หรือกดไมค์เพื่อพูด... (ลองแทรก Idiom จากการ์ดทางขวา!)"
+                onkeydown="handleInputKeydown(event)"
+                class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-600 text-sm font-en text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500 resize-none"></textarea>
+              <button id="sendBtn" onclick="submitPlayerReply()"
+                class="h-11 px-5 shrink-0 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition">
+                ส่ง ➤
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Idiom Power Cards -->
+        <div class="lg:col-span-4 flex flex-col gap-3">
+          <div class="glass rounded-2xl p-4 flex-1 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="font-bold text-sm text-white flex items-center gap-1.5">
+                  🃏 การ์ดสำนวนในมือ (Idiom Cards)
+                </h3>
+                <p class="text-[11px] text-slate-400">แทรกสำนวนเหล่านี้ในคำตอบเพื่อทำ Combo!</p>
+              </div>
+              <span id="usedCardsCount" class="text-xs font-en font-bold px-2.5 py-1 rounded-lg bg-violet-500/20 text-violet-300 border border-violet-400/30">0/3</span>
+            </div>
+
+            <div id="idiomCardsList" class="space-y-2.5 flex-1"></div>
+
+            <div class="mt-3 pt-3 border-t border-slate-700/60 text-[11px] text-slate-400 leading-relaxed">
+              💡 <strong>ทริคได้ 3 ดาว:</strong> ใช้สำนวนได้อย่างถูกต้องตามบริบทอย่างน้อย 2 สำนวน และถ้าไม่ใช้คำใบ้เลยจะได้โบนัส <strong class="text-cyan-300">+50 pts (Independent Speaker 🏆)</strong>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ===================== REPORT / SUMMARY VIEW ===================== -->
+    <section id="view-report" class="hidden max-w-4xl mx-auto space-y-5 animate-pop">
+      <div class="glass rounded-2xl p-6 text-center relative overflow-hidden">
+        <div id="reportResultIcon" class="text-5xl mb-2">🎉</div>
+        <h2 id="reportTitle" class="text-2xl md:text-3xl font-extrabold text-white">ภารกิจสำเร็จ!</h2>
+        <p id="reportSubtitle" class="text-sm text-slate-300 mt-1">สรุปผลการสื่อสารและการใช้สำนวนในด่านนี้</p>
+
+        <div id="reportStarsRow" class="flex items-center justify-center gap-2 text-3xl my-4">⭐⭐⭐</div>
+
+        <div id="independentBadge" class="hidden inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-bold mb-4">
+          🏆 Independent Speaker — ผ่านด่านโดยไม่พึ่งคำใบ้เลย! (+50 pts)
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 max-w-lg mx-auto mt-2">
+          <div class="bg-slate-900/60 rounded-xl p-3 border border-slate-700">
+            <div class="text-[11px] text-slate-400">ความเชื่อใจสุดท้าย</div>
+            <div id="repTrust" class="font-en text-xl font-bold text-emerald-400 mt-0.5">85%</div>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-3 border border-slate-700">
+            <div class="text-[11px] text-slate-400">สำนวนที่ใช้สำเร็จ</div>
+            <div id="repIdioms" class="font-en text-xl font-bold text-violet-400 mt-0.5">2/3</div>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-3 border border-slate-700">
+            <div class="text-[11px] text-slate-400">คำใบ้ที่ใช้</div>
+            <div id="repHints" class="font-en text-xl font-bold text-amber-400 mt-0.5">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Idioms Used Breakdown -->
+      <div class="glass rounded-2xl p-5">
+        <h3 class="font-bold text-white text-base mb-3 flex items-center gap-2">🃏 สำนวนในด่านนี้</h3>
+        <div id="reportIdiomsList" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Native Upgrade Breakdown -->
+      <div class="glass rounded-2xl p-5">
+        <h3 class="font-bold text-white text-base mb-1 flex items-center gap-2">
+          ✨ Native Upgrade — อัปเกรดประโยคให้เหมือนเจ้าของภาษา
+        </h3>
+        <p class="text-xs text-slate-400 mb-3">เปรียบเทียบประโยคที่คุณพูดหรือพิมพ์จริง กับเวอร์ชันที่เป็นธรรมชาติยิ่งขึ้น</p>
+        <div id="reportUpgradesList" class="space-y-3"></div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <button onclick="showView('dashboard')" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-semibold text-white transition">
+          ← กลับหน้า Dashboard
+        </button>
+        <button onclick="showView('dashboard'); switchDashboardTab('leaderboard');" class="px-5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-sm font-semibold text-amber-200 transition">
+          🏆 ดูอันดับ Leaderboard
+        </button>
+        <button onclick="replayCurrentStage()" class="px-5 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-400/40 text-sm font-semibold text-indigo-200 transition">
+          🔄 เล่นด่านนี้อีกครั้ง
+        </button>
+        <button id="nextStageBtn" onclick="playNextStage()" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30 transition">
+          ไปด่านถัดไป →
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================== WELCOME / LOGIN / GUEST MODAL ===================== -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-6 space-y-4 border border-slate-600/60 shadow-2xl animate-pop">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-lg font-bold text-white flex items-center gap-2">
+            🗣️ เริ่มเล่น Idiom Bluff
+          </h3>
+          <p class="text-xs text-slate-300 mt-0.5">เลือกเล่นเลยแบบ Guest หรือเข้าสู่ระบบเพื่อเก็บคะแนนข้ามเครื่อง</p>
+        </div>
+        <button id="authCloseBtn" onclick="closeAuthModal()" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <!-- Current Account Banner (visible when logged in as Member) -->
+      <div id="memberSignedInBox" class="hidden rounded-xl p-4 bg-emerald-500/10 border border-emerald-400/35 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs text-emerald-300 font-semibold">✅ เข้าสู่ระบบสมาชิกแล้ว</div>
+            <div id="memberBoxName" class="text-base font-bold text-white mt-0.5">ชื่อผู้ใช้</div>
+            <div id="memberBoxEmail" class="text-xs text-slate-400 font-en">email@example.com</div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+            ⭐ Member
+          </span>
+        </div>
+        <div class="flex gap-2">
+          <input id="editMemberNameInput" type="text" placeholder="เปลี่ยนชื่อที่แสดงบนอันดับ..."
+            class="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-indigo-500">
+          <button onclick="updateCurrentDisplayName()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition">
+            บันทึกชื่อ
+          </button>
+        </div>
+        <button onclick="handleLogout()" class="w-full py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-xs font-semibold text-rose-300 transition">
+          ออกจากระบบ (Log Out)
+        </button>
+      </div>
+
+      <!-- Auth Mode Tabs (Guest vs Member) -->
+      <div id="authFormsWrapper" class="space-y-4">
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-700/80">
+          <button id="authTabGuest" onclick="switchAuthTab('guest')"
+            class="py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">
+            🚀 เล่นแบบ Guest
+          </button>
+          <button id="authTabMember" onclick="switchAuthTab('member')"
+            class="py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+            🔐 สมาชิก (Login)
+          </button>
+        </div>
+
+        <!-- TAB A: GUEST MODE -->
+        <div id="authPanelGuest" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-200 mb-1">ชื่อเล่นที่จะแสดงบนตารางอันดับ</label>
+            <input id="guestNameInput" type="text" maxlength="24" placeholder="เช่น น้องบีม ม.5, Mint_99"
+              onkeydown="if(event.key==='Enter') startAsGuest()"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <button onclick="startAsGuest()"
+            class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-sm font-bold text-white shadow-lg shadow-indigo-600/30 transition">
+            🚀 เริ่มเล่นเลย (ไม่ต้องสมัคร)
+          </button>
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            💡 โหมด Guest จะเก็บความคืบหน้าไว้ในเบราว์เซอร์เครื่องนี้ และส่งคะแนนขึ้น Leaderboard ให้อัตโนมัติ (สามารถสมัครสมาชิกทีหลังได้ คะแนนเดิมจะตามไปด้วย!)
+          </p>
+        </div>
+
+        <!-- TAB B: MEMBER LOGIN / SIGNUP -->
+        <div id="authPanelMember" class="hidden space-y-3">
+          <div id="supabaseNotConfiguredNotice" class="hidden rounded-xl p-3 bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200 leading-relaxed">
+            ⚠️ โหมดสมัครสมาชิกและตารางอันดับออนไลน์จะเปิดใช้งานทันทีเมื่อเจ้าของเว็บตั้งค่า <code>SUPABASE_URL</code> และ <code>SUPABASE_ANON_KEY</code> ใน Vercel — ตอนนี้สามารถกดแท็บ <strong>เล่นแบบ Guest</strong> เพื่อใช้งานได้ทันทีครับ
+          </div>
+
+          <div id="memberFormFields" class="space-y-3">
+            <div class="flex items-center justify-center gap-4 text-xs border-b border-slate-700/70 pb-2">
+              <button id="subModeLogin" onclick="setMemberSubMode('login')" class="font-bold text-indigo-300 border-b-2 border-indigo-400 pb-1">
+                เข้าสู่ระบบ
+              </button>
+              <button id="subModeSignup" onclick="setMemberSubMode('signup')" class="font-medium text-slate-400 hover:text-white pb-1">
+                สมัครสมาชิกใหม่
+              </button>
+            </div>
+
+            <div id="signupNameWrap" class="hidden">
+              <label class="block text-xs font-semibold text-slate-200 mb-1">ชื่อเล่น (แสดงบน Leaderboard)</label>
+              <input id="memberDisplayNameInput" type="text" maxlength="24" placeholder="เช่น Alex_TH"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-200 mb-1">อีเมล (Email)</label>
+              <input id="memberEmailInput" type="email" placeholder="you@example.com"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-en text-white focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-200 mb-1">รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</label>
+              <input id="memberPasswordInput" type="password" placeholder="••••••"
+                onkeydown="if(event.key==='Enter') submitMemberAuth()"
+                class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-en text-white focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <button id="memberSubmitBtn" onclick="submitMemberAuth()"
+              class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold text-white shadow-lg shadow-indigo-600/30 transition">
+              เข้าสู่ระบบ
+            </button>
+          </div>
+        </div>
+
+        <div id="authMessageBox" class="hidden text-xs px-3.5 py-2.5 rounded-xl border"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== APPLICATION SCRIPT ===================== -->
+  <script>
+    // ===================== DATA: 4 EVERYDAY TASKS × 3 LEVELS (12 STAGES, 36 IDIOMS) =====================
+    const TASKS = [
+      {
+        id: "deadline",
+        title: "ขอเลื่อนส่งงานกับครูสุดเฮี้ยบ",
+        enTitle: "Deadline Negotiator",
+        npcName: "Mr. Smith",
+        npcRole: "อาจารย์สอนภาษาอังกฤษสุดเป๊ะ",
+        emoji: "👨‍🏫",
+        color: "from-indigo-500 to-blue-600",
+        description: "เจรจาขอขยายเวลาส่งงานอย่างมีเหตุผลและสุภาพ เพื่อรักษาคะแนนให้รอด",
+        levels: [
+          {
+            id: "deadline-1",
+            level: 1,
+            diff: "Easy",
+            title: "เพื่อนในกลุ่มหายตัว ขอเลื่อนส่งพรุ่งนี้เช้า",
+            scenarioTh: "พรุ่งนี้ต้องส่งงานกลุ่ม แต่สมาชิกบางคนยังไม่ส่งส่วนของตัวเอง คุณต้องไปขอ Mr. Smith เลื่อนส่งเป็นพรุ่งนี้ตอนเที่ยง",
+            goalTh: "ทำให้ Mr. Smith เชื่อใจถึง 80% ภายใน 6 เทิร์น",
+            startTrust: 40,
+            startPatience: 80,
+            maxTurns: 6,
+            openingEn: "Good afternoon. You're supposed to submit your group project in an hour. Why are you looking so stressed?",
+            openingTh: "สวัสดีตอนบ่าย พวกเธอต้องส่งงานกลุ่มภายในอีกหนึ่งชั่วโมงนะ ทำไมหน้าตาดูเครียดขนาดนั้นล่ะ?",
+            initialHints: {
+              level1_th: "บอกครูตรงๆ อย่างสุภาพว่าทีมกำลังเจอปัญหาเรื่องเวลา และเสนอเวลาส่งใหม่ที่ชัดเจน (เช่น พรุ่งนี้เที่ยง)",
+              level2_keywords: ["honestly", "team issue", "submit by noon", "extra time"],
+              level3_template: "Honestly, Mr. Smith, we're a bit [idiom] right now. Could we please have until tomorrow noon?"
+            },
+            idioms: [
+              { phrase: "under the gun", meaning: "อยู่ภายใต้ความกดดันเรื่องเวลา", example: "We are really under the gun to finish this report today." },
+              { phrase: "get on the same page", meaning: "ทำความเข้าใจให้ตรงกัน", example: "Let's get on the same page about the final deadline." },
+              { phrase: "pull an all-nighter", meaning: "อดหลับอดนอนทำงานโต้รุ่ง", example: "I'm ready to pull an all-nighter to make sure it's perfect." }
+            ]
+          },
+          {
+            id: "deadline-2",
+            level: 2,
+            diff: "Medium",
+            title: "ไฟล์รายงานพังก่อนส่ง 1 ชั่วโมง",
+            scenarioTh: "คอมพิวเตอร์แฮงก์ทำให้ไฟล์สไลด์และรายงานเสียหาย คุณมีแบ็กอัปเก่าอยู่ครึ่งหนึ่ง ต้องขอเวลาแก้จนถึงวันจันทร์",
+            goalTh: "ทำให้ Mr. Smith เชื่อใจถึง 85% ภายใน 6 เทิร์น",
+            startTrust: 30,
+            startPatience: 70,
+            maxTurns: 6,
+            openingEn: "Let me guess — another computer excuse? I've heard that ten times this semester. Give me one good reason to extend your deadline.",
+            openingTh: "ให้ครูเดานะ — ข้ออ้างเรื่องคอมพิวเตอร์พังอีกล่ะสิ? เทอมนี้ครูได้ยินมาสิบรอบแล้ว ไหนลองให้เหตุผลดีๆ มาสักข้อสิว่าทำไมครูต้องเลื่อนให้",
+            initialHints: {
+              level1_th: "ยอมรับว่ามันฟังดูเหมือนข้ออ้าง แต่โชว์หลักฐานความคืบหน้าที่มี (เช่น ไฟล์แบ็กอัปหรือร่างงาน) และรับปากว่าจะส่งงานคุณภาพดีขึ้น",
+              level2_keywords: ["backup draft", "take responsibility", "show you my progress", "by Monday"],
+              level3_template: "I know this sounds bad, so let me [idiom] — my laptop crashed, but I can show you my draft right now."
+            },
+            idioms: [
+              { phrase: "cut to the chase", meaning: "เข้าประเด็นเลยไม่อ้อมค้อม", example: "Let me cut to the chase: my file got corrupted, and I need two more days." },
+              { phrase: "out of the blue", meaning: "เกิดขึ้นกะทันหันแบบไม่ทันตั้งตัว", example: "My laptop crashed out of the blue right before I exported the file." },
+              { phrase: "go the extra mile", meaning: "พยายามทุ่มเทให้มากกว่าปกติ", example: "If you give me until Monday, I'll go the extra mile to polish every section." }
+            ]
+          },
+          {
+            id: "deadline-3",
+            level: 3,
+            diff: "Hard",
+            title: "ส่งงานช้าครั้งที่ 2 ครูเตรียมหักคะแนนครึ่งหนึ่ง",
+            scenarioTh: "คุณเคยส่งงานช้ามาแล้วครั้งหนึ่ง คราวนี้ป่วยและเคลียร์งานไม่ทัน ครูจะหักคะแนน 50% ต้องเจรจาขอโอกาสแก้ตัวแบบมืออาชีพ",
+            goalTh: "ทำให้ Mr. Smith เชื่อใจถึง 85% ภายใน 7 เทิร์น",
+            startTrust: 20,
+            startPatience: 60,
+            maxTurns: 7,
+            openingEn: "This is the second time you've missed a deadline. School policy is clear: late work loses 50 percent. Why should I make an exception?",
+            openingTh: "นี่เป็นครั้งที่สองแล้วนะที่เธอส่งงานไม่ทัน กฎโรงเรียนชัดเจนว่างานช้าโดนหักครึ่งหนึ่ง ทำไมครูต้องยกเว้นให้เธอด้วย?",
+            initialHints: {
+              level1_th: "อย่าย้อนเถียงกฎ แต่ยอมรับผิดอย่างแมนๆ อธิบายเหตุสุดวิสัยเรื่องสุขภาพ และเสนอแผนป้องกันไม่ให้เกิดซ้ำอีก",
+              level2_keywords: ["my fault", "not feeling well", "accept a small penalty", "prove myself"],
+              level3_template: "I'm ready to [idiom] and admit my mistake. I've been [idiom] all week, but I have a clear plan to fix this."
+            },
+            idioms: [
+              { phrase: "bite the bullet", meaning: "กัดฟันยอมรับสถานการณ์ที่ยากลำบาก", example: "I have to bite the bullet and admit I managed my time poorly." },
+              { phrase: "under the weather", meaning: "รู้สึกไม่สบาย อ่อนเพลีย", example: "I've been feeling under the weather since Tuesday, which slowed me down." },
+              { phrase: "turn over a new leaf", meaning: "กลับตัวปรับปรุงพฤติกรรมใหม่", example: "Please give me one last chance to turn over a new leaf this semester." }
+            ]
+          }
+        ]
+      },
+      {
+        id: "bestie",
+        title: "มาสาย 40 นาที ง้อเพื่อนสนิท",
+        enTitle: "Late Bestie Rescue",
+        npcName: "Alex",
+        npcRole: "เพื่อนสนิทสายตรงเวลา",
+        emoji: "😤",
+        color: "from-rose-500 to-orange-500",
+        description: "รับมือเพื่อนสนิทที่กำลังงอนสุดขีดเพราะคุณมาสาย ต้องง้อให้เนียนและจริงใจ",
+        levels: [
+          {
+            id: "bestie-1",
+            level: 1,
+            diff: "Easy",
+            title: "รถติดหนัก มาสายนัดดูหนัง 20 นาที",
+            scenarioTh: "คุณมาสายนัดดูหนังกับ Alex 20 นาที โชคดีที่หนังยังไม่ฉาย แต่ Alex ยืนรอหน้าโรงจนหงุดหงิดแล้ว",
+            goalTh: "ทำให้ Alex หายงอน (Trust 80%) ภายใน 6 เทิร์น",
+            startTrust: 40,
+            startPatience: 80,
+            maxTurns: 6,
+            openingEn: "Finally! The trailers are about to start and I've been standing here for twenty minutes. What happened to you?",
+            openingTh: "มาสักที! ตัวอย่างหนังจะฉายอยู่แล้ว ฉันยืนรออยู่ตรงนี้ตั้งยี่สิบนาที เกิดอะไรขึ้นเนี่ย?",
+            initialHints: {
+              level1_th: "รีบขอโทษอย่างจริงใจ เล่าเรื่องรถติดสั้นๆ แล้วเสนอเลี้ยงป๊อปคอร์นหรือน้ำเป็นการไถ่โทษ",
+              level2_keywords: ["so sorry", "crazy traffic", "my treat", "popcorn"],
+              level3_template: "I'm so sorry, Alex! Traffic was terrible, and to [idiom], popcorn and drinks are on me today!"
+            },
+            idioms: [
+              { phrase: "better late than never", meaning: "มาช้ายังดีกว่าไม่มา", example: "I know I messed up, well... better late than never, right?" },
+              { phrase: "make it up to you", meaning: "ชดเชยหรือไถ่โทษให้", example: "Let me buy the snacks to make it up to you." },
+              { phrase: "break the ice", meaning: "ละลายพฤติกรรม ลดความตึงเครียด", example: "Can I get you your favorite drink to break the ice?" }
+            ]
+          },
+          {
+            id: "bestie-2",
+            level: 2,
+            diff: "Medium",
+            title: "ตื่นสาย นัดติวสอบเลทไป 40 นาที",
+            scenarioTh: "พรุ่งนี้สอบใหญ่ นัดติวกับ Alex ที่ร้านกาแฟ แต่คุณลืมตั้งนาฬิกาปลุกและมาช้าถึง 40 นาที เพื่อนกำลังงอนมาก",
+            goalTh: "ทำให้ Alex หายงอน (Trust 85%) ภายใน 6 เทิร์น",
+            startTrust: 30,
+            startPatience: 70,
+            maxTurns: 6,
+            openingEn: "Forty minutes late?! I reserved this table and prepared all the study notes while you were sleeping. Are you even taking this exam seriously?",
+            openingTh: "สายไปสี่สิบนาทีเลยเหรอ?! ฉันจองโต๊ะแล้วก็เตรียมชีทสรุปไว้หมดตอนที่แกกำลังหลับอยู่ แกจริงจังกับการสอบครั้งนี้บ้างไหมเนี่ย?",
+            initialHints: {
+              level1_th: "อย่าแก้ตัวน้ำขุ่นๆ ยอมรับว่าผิดเต็มๆ ชื่นชมที่เพื่อนเตรียมชีทให้ และแสดงความพร้อมว่าจะลุยติวอย่างเต็มที่ตอนนี้เลย",
+              level2_keywords: ["totally my bad", "overslept", "appreciate your notes", "focus 100%"],
+              level3_template: "I completely [idiom] this morning, and I'm really sorry. Let's [idiom] right now — I'm 100% focused!"
+            },
+            idioms: [
+              { phrase: "drop the ball", meaning: "ทำพลาด ปล่อยปละละเลยหน้าที่", example: "I totally dropped the ball by forgetting to set my alarm." },
+              { phrase: "hit the books", meaning: "ตั้งหน้าตั้งตาอ่านหนังสืออย่างจริงจัง", example: "Thanks for the notes — let's hit the books right now!" },
+              { phrase: "piece of cake", meaning: "เรื่องง่ายๆ หมูมาก", example: "With your summary notes, this chapter will be a piece of cake." }
+            ]
+          },
+          {
+            id: "bestie-3",
+            level: 3,
+            diff: "Hard",
+            title: "มาสายวันเกิดเพื่อน แถมลืมของขวัญไว้ที่บ้าน",
+            scenarioTh: "วันนี้เป็นวันเกิด Alex คุณมาสายเกือบชั่วโมง แถมเพิ่งนึกได้ว่าวางกล่องของขวัญทิ้งไว้ที่โต๊ะในห้องนอน เพื่อนดูน้อยใจมาก",
+            goalTh: "ทำให้ Alex หายงอน (Trust 85%) ภายใน 7 เทิร์น",
+            startTrust: 20,
+            startPatience: 60,
+            maxTurns: 7,
+            openingEn: "Honestly, I'm not even angry anymore, just disappointed. It's my birthday, you're almost an hour late, and you look empty-handed. Did you forget?",
+            openingTh: "เอาจริงนะ ฉันไม่ได้โกรธแล้ว แต่ผิดหวัง วันเกิดฉันแท้ๆ แกมาสายเกือบชั่วโมง แถมมามือเปล่าอีก แกจำวันเกิดฉันได้จริงป่ะเนี่ย?",
+            initialHints: {
+              level1_th: "ยืนยันหนักแน่นว่าไม่เคยลืมวันเกิด บอกความจริงเรื่องของขวัญที่เตรียมไว้ที่บ้านอย่างซื่อสัตย์ และให้คำมั่นว่าจะเอามาให้พร้อมเลี้ยงมื้อพิเศษ",
+              level2_keywords: ["never forget", "left the gift at home", "in a rush", "dinner is on me"],
+              level3_template: "No way I'd forget! Let me [idiom] — I wrapped your gift at home and ran out in a rush. Please [idiom] tonight."
+            },
+            idioms: [
+              { phrase: "spill the beans", meaning: "เปิดเผยความลับ/บอกความจริงหมดเปลือก", example: "Okay, I'll spill the beans: I bought your gift yesterday but left it on my desk!" },
+              { phrase: "give me the benefit of the doubt", meaning: "ยอมเชื่อใจหรือให้โอกาสไว้ก่อน", example: "I know I look terrible right now, but please give me the benefit of the doubt." },
+              { phrase: "bend over backwards", meaning: "พยายามทุ่มเททำทุกอย่างเพื่อเอาใจ", example: "I'll bend over backwards tonight to make this your best birthday ever." }
+            ]
+          }
+        ]
+      },
+      {
+        id: "drama",
+        title: "เคลียร์ใจเพื่อนเข้าใจผิด",
+        enTitle: "Drama Resolver",
+        npcName: "Maya",
+        npcRole: "เพื่อนร่วมห้องสายคิดมาก",
+        emoji: "🤨",
+        color: "from-violet-500 to-fuchsia-600",
+        description: "อธิบายความจริงและคลี่คลายความเข้าใจผิดก่อนที่เรื่องเล็กจะกลายเป็นดราม่าใหญ่",
+        levels: [
+          {
+            id: "drama-1",
+            level: 1,
+            diff: "Easy",
+            title: "เพื่อนคิดว่าเราอ่านไม่ตอบและหลบหน้า",
+            scenarioTh: "เมื่อวานคุณยุ่งมากจนกดเปิดแชท Maya ค้างไว้แล้วลืมตอบ วันนี้เจอหน้ากันที่โรงอาหาร Maya ดูตึงๆ ใส่คุณ",
+            goalTh: "เคลียร์ใจให้ Maya เชื่อใจถึง 80% ภายใน 6 เทิร์น",
+            startTrust: 40,
+            startPatience: 80,
+            maxTurns: 6,
+            openingEn: "Oh, hey. I didn't think you wanted to talk to me after leaving me on read all day yesterday. Did I do something wrong?",
+            openingTh: "อ้าว หวัดดี นึกว่าเธอไม่อยากคุยกับฉันแล้วซะอีก เห็นอ่านไม่ตอบทั้งวันเลยเมื่อวาน ฉันทำอะไรผิดหรือเปล่า?",
+            initialHints: {
+              level1_th: "รีบปฏิเสธว่าไม่ได้โกรธเลย อธิบายสั้นๆ ว่าเมื่อวานยุ่งจนลืมตอบจริงๆ และชวนคุยเรื่องที่เพื่อนทักมาเมื่อวาน",
+              level2_keywords: ["not mad at all", "super busy", "accidentally opened", "tell me what's up"],
+              level3_template: "Hey Maya, please don't [idiom]! I wasn't ignoring you — I just had a crazy day yesterday."
+            },
+            idioms: [
+              { phrase: "jump to conclusions", meaning: "ด่วนสรุปไปเองก่อนรู้ความจริง", example: "Please don't jump to conclusions — I'm not upset with you at all!" },
+              { phrase: "clear the air", meaning: "เคลียร์ใจ ปรับความเข้าใจให้โล่ง", example: "I'm glad we ran into each other so we can clear the air." },
+              { phrase: "on my plate", meaning: "มีภาระหรืองานล้นมือ", example: "I just had way too much on my plate yesterday and forgot to hit send." }
+            ]
+          },
+          {
+            id: "drama-2",
+            level: 2,
+            diff: "Medium",
+            title: "ข่าวลือว่าเราแอบเอาความลับเพื่อนไปเล่า",
+            scenarioTh: "มีคนปล่อยข่าวลือในห้องว่าคุณเอาเรื่องที่ Maya แอบชอบรุ่นพี่ไปบอกคนอื่น ทั้งที่คุณไม่เคยพูดเลย ต้องเคลียร์ให้ Maya เชื่อใจ",
+            goalTh: "เคลียร์ใจให้ Maya เชื่อใจถึง 85% ภายใน 6 เทิร์น",
+            startTrust: 30,
+            startPatience: 70,
+            maxTurns: 6,
+            openingEn: "Everyone in class is whispering about my crush today, and someone told me YOU were the one who told them. Tell me the truth right now.",
+            openingTh: "วันนี้ทั้งห้องซุบซิบเรื่องคนที่ฉันแอบชอบกันหมดเลย แล้วก็มีคนมาบอกว่าเธอเป็นคนเอาไปเล่า บอกความจริงมาเดี๋ยวนี้เลยนะ",
+            initialHints: {
+              level1_th: "ตั้งสติใจเย็น ยืนยันหนักแน่นว่าไม่เคยเอาความลับไปเล่า และช่วยกันคิดว่าข่าวอาจรั่วจากทางไหนแทนการโทษกัน",
+              level2_keywords: ["never told anyone", "keep secrets", "someone misunderstood", "find out together"],
+              level3_template: "Maya, [idiom] — I never told a single soul! Let's [idiom] and figure out who started this rumor."
+            },
+            idioms: [
+              { phrase: "cross my heart", meaning: "ขอสาบานด้วยความสัตย์จริง", example: "Cross my heart, I never shared your secret with anyone." },
+              { phrase: "keep a cool head", meaning: "ตั้งสติใจเย็น ไม่วู่วาม", example: "Let's keep a cool head and figure out where this rumor really came from." },
+              { phrase: "hear it through the grapevine", meaning: "ได้ยินข่าวลือต่อๆ กันมา", example: "Whoever heard it through the grapevine got the story completely wrong." }
+            ]
+          },
+          {
+            id: "drama-3",
+            level: 3,
+            diff: "Hard",
+            title: "เข้าใจผิดเรื่องแบ่งงานจนเกือบแตกหัก",
+            scenarioTh: "Maya คิดว่าคุณโยนงานยากทั้งหมดให้เธอทำในโปรเจกต์โรงเรียนและไม่เห็นคุณค่าของเธอ ต้องสื่อสารอย่างเข้าอกเข้าใจเพื่อกู้ความสัมพันธ์",
+            goalTh: "เคลียร์ใจให้ Maya เชื่อใจถึง 85% ภายใน 7 เทิร์น",
+            startTrust: 20,
+            startPatience: 60,
+            maxTurns: 7,
+            openingEn: "I feel like you dumped the hardest part of the presentation on me without even asking. If you don't respect my time, maybe I should switch groups.",
+            openingTh: "ฉันรู้สึกเหมือนเธอโยนส่วนที่ยากที่สุดของพรีเซนต์มาให้ฉันโดยไม่ถามสักคำ ถ้าเธอไม่เกรงใจเวลาของฉัน บางทีฉันอาจขอย้ายกลุ่มดีกว่า",
+            initialHints: {
+              level1_th: "รับฟังความรู้สึกของ Maya ก่อน ขอโทษที่สื่อสารไม่ดีพอ ชื่นชมความสามารถของเธอ และเสนอแบ่งงานใหม่ให้แฟร์ขึ้น",
+              level2_keywords: ["understand how you feel", "my communication mistake", "split the work fairly", "need you on the team"],
+              level3_template: "I really value you, Maya. Let's [idiom] and talk honestly — I'm ready to [idiom] so the workload is totally fair."
+            },
+            idioms: [
+              { phrase: "see eye to eye", meaning: "เห็นพ้องต้องกัน เข้าใจตรงกัน", example: "I know we didn't see eye to eye earlier, so let's fix the task list together." },
+              { phrase: "meet halfway", meaning: "พบกันครึ่งทาง ประนีประนอม", example: "Let's meet halfway: I'll take the research slides if you help with the design." },
+              { phrase: "bury the hatchet", meaning: "เลิกแล้วต่อกัน กลับมาคืนดีกัน", example: "I don't want us to fight — can we bury the hatchet and work as a team?" }
+            ]
+          }
+        ]
+      },
+      {
+        id: "cafe",
+        title: "เคลมออเดอร์ผิดที่คาเฟ่",
+        enTitle: "Cafe Problem Solver",
+        npcName: "Ben",
+        npcRole: "บาริสต้าและผู้จัดการร้านคาเฟ่",
+        emoji: "🧑‍🍳",
+        color: "from-emerald-500 to-teal-600",
+        description: "ฝึกแก้ปัญหาเฉพาะหน้าเวลาใช้บริการร้านค้าหรือคาเฟ่ในต่างประเทศอย่างสุภาพและได้ผล",
+        levels: [
+          {
+            id: "cafe-1",
+            level: 1,
+            diff: "Easy",
+            title: "สั่งชาเย็นหวานน้อย แต่ได้กาแฟร้อน",
+            scenarioTh: "คุณสั่ง Iced Thai Tea หวานน้อย แต่พนักงานเสิร์ฟ Hot Americano มาแทน ต้องแจ้งขอเปลี่ยนอย่างสุภาพ",
+            goalTh: "เจรจาให้ Ben ยินดีเปลี่ยนให้ (Trust 80%) ภายใน 6 เทิร์น",
+            startTrust: 45,
+            startPatience: 85,
+            maxTurns: 6,
+            openingEn: "Hi there! Here is your hot Americano. Enjoy your drink! Is everything alright?",
+            openingTh: "สวัสดีครับ นี่อเมริกาโน่ร้อนของคุณครับ ขอให้อร่อยนะครับ ทุกอย่างเรียบร้อยดีไหมครับ?",
+            initialHints: {
+              level1_th: "ทักทายสุภาพ บอกอย่างใจเย็นว่าน่าจะเสิร์ฟผิดแก้ว เพราะคุณสั่งชาเย็นหวานน้อย และขอเปลี่ยนแก้วใหม่",
+              level2_keywords: ["excuse me", "small mix-up", "ordered iced tea", "swap it"],
+              level3_template: "Excuse me, Ben. [idiom], I think there's a small mix-up — I actually ordered an iced tea with less sugar."
+            },
+            idioms: [
+              { phrase: "no hard feelings", meaning: "ไม่โกรธกัน ไม่ถือสา", example: "No hard feelings at all, I know it's super busy today!" },
+              { phrase: "by any chance", meaning: "พอจะเป็นไปได้ไหมว่า...", example: "Could you, by any chance, swap this for my iced tea?" },
+              { phrase: "hit the spot", meaning: "ถูกใจพอดีเลย สดชื่นตรงใจ", example: "An iced tea would really hit the spot right now!" }
+            ]
+          },
+          {
+            id: "cafe-2",
+            level: 2,
+            diff: "Medium",
+            title: "ออเดอร์สลับโต๊ะ แถมคิดเงินเกินในบิล",
+            scenarioTh: "ร้านคนแน่นมาก ขนมและเครื่องดื่มของคุณสลับกับโต๊ะอื่น แถมในใบเสร็จคิดราคาเค้กเกินมา 1 ชิ้น Ben กำลังหัวหมุน",
+            goalTh: "แก้ปัญหาครบทั้งออเดอร์และบิล (Trust 85%) ภายใน 6 เทิร์น",
+            startTrust: 30,
+            startPatience: 70,
+            maxTurns: 6,
+            openingEn: "Whoa, we are totally swamped right now! Wait, you're saying the receipt is wrong too? Are you sure you didn't order the cheesecake?",
+            openingTh: "โอ้โห ตอนนี้ร้านยุ่งสุดๆ เลยครับ! เดี๋ยวนะ คุณบอกว่าใบเสร็จก็ผิดด้วยเหรอ? แน่ใจนะครับว่าไม่ได้สั่งชีสเค้ก?",
+            initialHints: {
+              level1_th: "แสดงความเข้าใจว่าร้านกำลังยุ่ง แต่ยืนยันข้อมูลอย่างสุภาพพร้อมชี้ให้ดูใบเสร็จและรายการที่สั่งจริง",
+              level2_keywords: ["I see you're busy", "double-check the receipt", "didn't order cake", "refund the difference"],
+              level3_template: "I know you're swamped, Ben. Could you [idiom] on this receipt? I only ordered two drinks, not the cake."
+            },
+            idioms: [
+              { phrase: "take a closer look", meaning: "ลองดูให้ละเอียดอีกที", example: "Could you take a closer look at the receipt? There's an extra cake on it." },
+              { phrase: "get our wires crossed", meaning: "สื่อสารคลาดเคลื่อน/เข้าใจสับสนกัน", example: "I think we got our wires crossed when the orders went out." },
+              { phrase: "fair and square", meaning: "อย่างยุติธรรม ตรงไปตรงมา", example: "I just want to pay fair and square for what I actually ordered." }
+            ]
+          },
+          {
+            id: "cafe-3",
+            level: 3,
+            diff: "Hard",
+            title: "จองโต๊ะกลุ่มไว้แล้ว แต่ร้านปล่อยโต๊ะไปให้คนอื่น",
+            scenarioTh: "คุณจองโต๊ะ 6 คนไว้ล่วงหน้าเพื่อคุยโปรเจกต์กับเพื่อน แต่มาถึงร้านกลับปล่อยโต๊ะให้ลูกค้าอื่นไปแล้ว แถมร้านเต็มหมด ต้องต่อรองหาทางออกที่ดีที่สุด",
+            goalTh: "ต่อรองหาทางออกที่ลงตัว (Trust 85%) ภายใน 7 เทิร์น",
+            startTrust: 25,
+            startPatience: 60,
+            maxTurns: 7,
+            openingEn: "I'm really sorry, we thought your group wasn't coming so we gave the big table away five minutes ago. All we have left is a tiny corner table for two.",
+            openingTh: "ขอโทษจริงๆ ครับ ทางร้านนึกว่ากลุ่มคุณจะไม่มาแล้วเลยปล่อยโต๊ะใหญ่ไปเมื่อห้านาทีก่อน ตอนนี้เหลือแค่โต๊ะเล็กตรงมุมสำหรับสองคนเองครับ",
+            initialHints: {
+              level1_th: "อย่าวีนใส่พนักงาน แต่แสดงหลักฐานการจองอย่างชัดเจน และเสนอทางออกที่เป็นไปได้ เช่น ต่อโต๊ะเสริม ย้ายไปโซนอื่น หรือขอส่วนลดระหว่างรอ",
+              level2_keywords: ["confirmed reservation", "six people", "combine tables", "work something out"],
+              level3_template: "We're really [idiom] here since we booked ahead. Is there any way we can [idiom] and find a setup for six?"
+            },
+            idioms: [
+              { phrase: "in a bind", meaning: "ตกอยู่ในสถานการณ์ลำบาก/ติดขัด", example: "We're really in a bind because we have a group meeting in ten minutes." },
+              { phrase: "think outside the box", meaning: "คิดนอกกรอบ หาทางออกใหม่ๆ", example: "Maybe we can think outside the box and push two small tables together?" },
+              { phrase: "win-win situation", meaning: "ทางออกที่ได้ประโยชน์ทั้งสองฝ่าย", example: "If we wait ten minutes for the patio table with a small discount, that's a win-win situation." }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // Flatten all idioms for the Vault
+    const ALL_IDIOMS = [];
+    TASKS.forEach(task => {
+      task.levels.forEach(lvl => {
+        lvl.idioms.forEach(id => {
+          ALL_IDIOMS.push({
+            ...id,
+            taskTitle: task.title,
+            stageId: lvl.id,
+            levelNum: lvl.level
+          });
+        });
+      });
+    });
+
+    // ===================== APP CONFIG, AUTH & CLOUD SYNC STATE =====================
+    const GUEST_PROFILE_KEY = "idiom_bluff_guest_profile_v2";
+    const PROGRESS_PREFIX = "idiom_bluff_progress_v2_";
+
+    let serverConfig = {
+      aiReady: false,
+      model: "gemini-3.5-flash-lite",
+      supabaseUrl: "",
+      supabaseAnonKey: ""
+    };
+    let sbClient = null;
+    let currentUser = null; // { id, displayName, isGuest, email }
+    let progress = { cleared: {}, masteredIdioms: {} };
+    let leaderboardRows = [];
+    let demoMode = false;
+    let vaultFilter = "all";
+    let memberSubMode = "login";
+
+    // Gameplay State
+    let currentTask = null;
+    let currentStage = null;
+    let chatHistory = [];
+    let trust = 40;
+    let patience = 80;
+    let turn = 1;
+    let usedIdiomsMap = {};
+    let nativeUpgrades = [];
+    let currentHints = { level1_th: "", level2_keywords: [], level3_template: "" };
+    let currentHintLevelRevealed = 0;
+    let totalHintsUsedStage = 0;
+    let isWaitingAI = false;
+    let autoTTS = true;
+    let ttsSpeed = 1.0;
+
+    // Speech Recognition State
+    let recognition = null;
+    let isRecording = false;
+
+    function generateUUID() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+        const r = (Math.random() * 16) | 0;
+        return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+      });
+    }
+
+    function computeStats(prog) {
+      let totalStars = 0;
+      let clearedCount = 0;
+      let zeroHintCount = 0;
+      Object.values(prog.cleared || {}).forEach(rec => {
+        clearedCount++;
+        totalStars += Number(rec.stars || 0);
+        if (rec.zeroHint) zeroHintCount++;
+      });
+      const masteredCount = Object.keys(prog.masteredIdioms || {}).length;
+      const score = totalStars * 100 + masteredCount * 25 + zeroHintCount * 50;
+      return { totalStars, clearedCount, masteredCount, zeroHintCount, score };
+    }
+
+    function mergeProgress(baseProg, extraProg) {
+      const merged = {
+        cleared: { ...(baseProg?.cleared || {}) },
+        masteredIdioms: { ...(baseProg?.masteredIdioms || {}) }
+      };
+      Object.entries(extraProg?.cleared || {}).forEach(([stageId, rec]) => {
+        const prev = merged.cleared[stageId];
+        merged.cleared[stageId] = {
+          stars: Math.max(Number(rec?.stars || 0), Number(prev?.stars || 0)),
+          zeroHint: Boolean(rec?.zeroHint || prev?.zeroHint)
+        };
+      });
+      Object.keys(extraProg?.masteredIdioms || {}).forEach(k => {
+        merged.masteredIdioms[k] = true;
+      });
+      return merged;
+    }
+
+    function loadLocalProgress(userId) {
+      try {
+        const raw = localStorage.getItem(PROGRESS_PREFIX + userId);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            cleared: parsed.cleared || {},
+            masteredIdioms: parsed.masteredIdioms || {}
+          };
+        }
+      } catch (e) {}
+      return { cleared: {}, masteredIdioms: {} };
+    }
+
+    function saveLocalProgress() {
+      if (!currentUser) return;
+      try {
+        localStorage.setItem(PROGRESS_PREFIX + currentUser.id, JSON.stringify(progress));
+      } catch (e) {}
+    }
+
+    async function saveProgressAndSync() {
+      saveLocalProgress();
+      renderDashboardStats();
+
+      if (!currentUser || !sbClient) {
+        updateLocalOnlyLeaderboard();
+        return;
+      }
+
+      const stats = computeStats(progress);
+      try {
+        const { error } = await sbClient
+          .from("player_profiles")
+          .upsert({
+            id: currentUser.id,
+            display_name: currentUser.displayName,
+            is_guest: currentUser.isGuest,
+            total_stars: stats.totalStars,
+            cleared_count: stats.clearedCount,
+            mastered_idioms_count: stats.masteredCount,
+            zero_hint_count: stats.zeroHintCount,
+            score: stats.score,
+            progress_json: progress,
+            updated_at: new Date().toISOString()
+          }, { onConflict: "id" });
+
+        if (error) console.warn("Supabase sync warning:", error.message);
+        await fetchLeaderboard(false);
+      } catch (err) {
+        console.warn("Cloud sync error:", err);
+      }
+    }
+
+    // ===================== INITIALIZE SERVER CONFIG & SUPABASE =====================
+    async function initApp() {
+      // 1. Fetch public config from /api/config
+      try {
+        const res = await fetch("/api/config", { cache: "no-store" });
+        if (res.ok) {
+          serverConfig = await res.json();
+        }
+      } catch (e) {
+        console.info("Running without /api/config (local preview mode).");
+      }
+
+      updateServerAiBadge();
+
+      // 2. Initialize Supabase client if configured
+      if (serverConfig.supabaseUrl && serverConfig.supabaseAnonKey && window.supabase) {
+        try {
+          sbClient = window.supabase.createClient(serverConfig.supabaseUrl, serverConfig.supabaseAnonKey);
+        } catch (e) {
+          console.warn("Supabase init failed:", e);
+        }
+      }
+
+      // 3. Restore active session (Member first, then Guest)
+      let restored = false;
+      if (sbClient) {
+        try {
+          const { data: { session } } = await sbClient.auth.getSession();
+          if (session && session.user) {
+            await hydrateMemberUser(session.user);
+            restored = true;
+          }
+        } catch (e) {}
+      }
+
+      if (!restored) {
+        const savedGuest = loadGuestProfile();
+        if (savedGuest) {
+          currentUser = savedGuest;
+          progress = loadLocalProgress(currentUser.id);
+          await pullCloudProgressIfExists();
+          restored = true;
+        }
+      }
+
+      updateHeaderUserUI();
+      renderDashboard();
+      await fetchLeaderboard(false);
+
+      // 4. First-time visitor? Prompt cleanly to enter nickname (Guest) or Login
+      if (!restored) {
+        openAuthModal(true);
+      }
+    }
+
+    function loadGuestProfile() {
+      try {
+        const raw = localStorage.getItem(GUEST_PROFILE_KEY);
+        if (raw) {
+          const obj = JSON.parse(raw);
+          if (obj && obj.id && obj.displayName) return obj;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function saveGuestProfile(obj) {
+      try {
+        localStorage.setItem(GUEST_PROFILE_KEY, JSON.stringify(obj));
+      } catch (e) {}
+    }
+
+    async function pullCloudProgressIfExists() {
+      if (!sbClient || !currentUser) return;
+      try {
+        const { data } = await sbClient
+          .from("player_profiles")
+          .select("display_name, progress_json")
+          .eq("id", currentUser.id)
+          .maybeSingle();
+
+        if (data) {
+          if (data.display_name) currentUser.displayName = data.display_name;
+          if (data.progress_json) {
+            progress = mergeProgress(progress, data.progress_json);
+            saveLocalProgress();
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function hydrateMemberUser(authUser, fallbackName = "") {
+      const metaName = authUser.user_metadata?.display_name || fallbackName || (authUser.email ? authUser.email.split("@")[0] : "Player");
+      currentUser = {
+        id: authUser.id,
+        displayName: metaName,
+        isGuest: false,
+        email: authUser.email || ""
+      };
+      progress = loadLocalProgress(currentUser.id);
+      await pullCloudProgressIfExists();
+
+      // Merge any Guest progress earned before signing in
+      const prevGuest = loadGuestProfile();
+      if (prevGuest) {
+        const guestProg = loadLocalProgress(prevGuest.id);
+        const guestStats = computeStats(guestProg);
+        if (guestStats.score > 0 || guestStats.clearedCount > 0) {
+          progress = mergeProgress(progress, guestProg);
+        }
+      }
+
+      await saveProgressAndSync();
+    }
+
+    function updateServerAiBadge() {
+      const pill = document.getElementById("aiStatusPill");
+      const dot = document.getElementById("aiStatusDot");
+      const txt = document.getElementById("aiStatusText");
+
+      if (serverConfig.aiReady) {
+        pill.className = "flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-emerald-500/15 border-emerald-400/40 text-emerald-300";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        txt.textContent = "✨ AI พร้อมใช้งาน";
+      } else {
+        pill.className = "flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border bg-amber-500/15 border-amber-400/40 text-amber-300";
+        dot.className = "w-2 h-2 rounded-full bg-amber-400";
+        txt.textContent = "โหมดจำลอง (Offline)";
+      }
+    }
+
+    function updateHeaderUserUI() {
+      const iconEl = document.getElementById("headerUserIcon");
+      const nameEl = document.getElementById("headerUserName");
+      const badgeEl = document.getElementById("headerUserBadge");
+      const greetEl = document.getElementById("heroGreeting");
+
+      if (!currentUser) {
+        iconEl.textContent = "👤";
+        nameEl.textContent = "เข้าสู่ระบบ / Guest";
+        badgeEl.classList.add("hidden");
+        greetEl.textContent = "ฝึกพูดภาษาอังกฤษด้วยสำนวนในชีวิตจริง";
+        return;
+      }
+
+      iconEl.textContent = currentUser.isGuest ? "👤" : "⭐";
+      nameEl.textContent = currentUser.displayName;
+      badgeEl.textContent = currentUser.isGuest ? "Guest" : "Member";
+      badgeEl.className = currentUser.isGuest
+        ? "text-[10px] px-1.5 py-0.5 rounded-full bg-slate-900/80 text-slate-300"
+        : "text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300";
+      badgeEl.classList.remove("hidden");
+      greetEl.textContent = `สวัสดี, ${currentUser.displayName}! พร้อมลุยด่านไหนดี?`;
+    }
+
+    // ===================== AUTH MODAL LOGIC =====================
+    function openAuthModal(isFirstVisit = false) {
+      const modal = document.getElementById("authModal");
+      const closeBtn = document.getElementById("authCloseBtn");
+      const memberBox = document.getElementById("memberSignedInBox");
+      const formsWrap = document.getElementById("authFormsWrapper");
+      const msgBox = document.getElementById("authMessageBox");
+
+      msgBox.classList.add("hidden");
+      closeBtn.classList.toggle("hidden", isFirstVisit && !currentUser);
+
+      if (currentUser && !currentUser.isGuest) {
+        memberBox.classList.remove("hidden");
+        formsWrap.classList.add("hidden");
+        document.getElementById("memberBoxName").textContent = currentUser.displayName;
+        document.getElementById("memberBoxEmail").textContent = currentUser.email || "";
+        document.getElementById("editMemberNameInput").value = currentUser.displayName;
+      } else {
+        memberBox.classList.add("hidden");
+        formsWrap.classList.remove("hidden");
+        document.getElementById("guestNameInput").value = currentUser ? currentUser.displayName : "";
+
+        // Show notice if Supabase isn't connected yet
+        const hasSb = Boolean(sbClient);
+        document.getElementById("supabaseNotConfiguredNotice").classList.toggle("hidden", hasSb);
+        document.getElementById("memberFormFields").classList.toggle("hidden", !hasSb);
+        switchAuthTab("guest");
+      }
+
+      modal.classList.remove("hidden");
+    }
+
+    function closeAuthModal() {
+      if (!currentUser) {
+        // Assign default guest name if user closes without typing
+        startAsGuest("Guest_" + Math.floor(100 + Math.random() * 900));
+        return;
+      }
+      document.getElementById("authModal").classList.add("hidden");
+    }
+
+    function switchAuthTab(tab) {
+      const isGuest = tab === "guest";
+      document.getElementById("authPanelGuest").classList.toggle("hidden", !isGuest);
+      document.getElementById("authPanelMember").classList.toggle("hidden", isGuest);
+      document.getElementById("authTabGuest").className = isGuest
+        ? "py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition"
+        : "py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition";
+      document.getElementById("authTabMember").className = !isGuest
+        ? "py-2 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition"
+        : "py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition";
+      document.getElementById("authMessageBox").classList.add("hidden");
+    }
+
+    function setMemberSubMode(mode) {
+      memberSubMode = mode;
+      const isSignup = mode === "signup";
+      document.getElementById("signupNameWrap").classList.toggle("hidden", !isSignup);
+      document.getElementById("memberSubmitBtn").textContent = isSignup ? "สมัครสมาชิกและเริ่มเล่น" : "เข้าสู่ระบบ";
+      document.getElementById("subModeLogin").className = !isSignup
+        ? "font-bold text-indigo-300 border-b-2 border-indigo-400 pb-1"
+        : "font-medium text-slate-400 hover:text-white pb-1";
+      document.getElementById("subModeSignup").className = isSignup
+        ? "font-bold text-indigo-300 border-b-2 border-indigo-400 pb-1"
+        : "font-medium text-slate-400 hover:text-white pb-1";
+      document.getElementById("authMessageBox").classList.add("hidden");
+    }
+
+    function showAuthMessage(text, type = "error") {
+      const box = document.getElementById("authMessageBox");
+      box.className = type === "success"
+        ? "text-xs px-3.5 py-2.5 rounded-xl border bg-emerald-500/15 border-emerald-400/40 text-emerald-300"
+        : "text-xs px-3.5 py-2.5 rounded-xl border bg-rose-500/15 border-rose-400/40 text-rose-300";
+      box.textContent = text;
+      box.classList.remove("hidden");
+    }
+
+    async function startAsGuest(forcedName = null) {
+      const inputVal = forcedName !== null ? forcedName : document.getElementById("guestNameInput").value.trim();
+      const name = inputVal || ("Guest_" + Math.floor(100 + Math.random() * 900));
+
+      const existing = loadGuestProfile();
+      currentUser = {
+        id: existing ? existing.id : ("guest_" + generateUUID()),
+        displayName: name.slice(0, 24),
+        isGuest: true,
+        email: ""
+      };
+      saveGuestProfile(currentUser);
+      progress = loadLocalProgress(currentUser.id);
+
+      document.getElementById("authModal").classList.add("hidden");
+      updateHeaderUserUI();
+      renderDashboard();
+      await saveProgressAndSync();
+    }
+
+    async function submitMemberAuth() {
+      if (!sbClient) {
+        showAuthMessage("ยังไม่ได้เชื่อมต่อ Supabase ในระบบ");
+        return;
+      }
+
+      const email = document.getElementById("memberEmailInput").value.trim();
+      const password = document.getElementById("memberPasswordInput").value;
+      const displayName = document.getElementById("memberDisplayNameInput").value.trim();
+      const btn = document.getElementById("memberSubmitBtn");
+
+      if (!email || !password) {
+        showAuthMessage("กรุณากรอกอีเมลและรหัสผ่านให้ครบถ้วน");
+        return;
+      }
+      if (password.length < 6) {
+        showAuthMessage("รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร");
+        return;
+      }
+      if (memberSubMode === "signup" && !displayName) {
+        showAuthMessage("กรุณากรอกชื่อเล่นที่จะแสดงบนตารางอันดับ");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "กำลังดำเนินการ...";
+
+      try {
+        if (memberSubMode === "signup") {
+          const { data, error } = await sbClient.auth.signUp({
+            email,
+            password,
+            options: { data: { display_name: displayName.slice(0, 24) } }
+          });
+          if (error) throw error;
+
+          if (data.session && data.user) {
+            await hydrateMemberUser(data.user, displayName);
+            document.getElementById("authModal").classList.add("hidden");
+            updateHeaderUserUI();
+            renderDashboard();
+          } else {
+            showAuthMessage("สมัครสมาชิกแล้ว! กรุณายืนยันอีเมลในกล่องจดหมายของคุณก่อนเข้าสู่ระบบ (หรือให้เจ้าของเว็บปิด Confirm Email ใน Supabase)", "success");
+          }
+        } else {
+          const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+
+          await hydrateMemberUser(data.user);
+          document.getElementById("authModal").classList.add("hidden");
+          updateHeaderUserUI();
+          renderDashboard();
+        }
+      } catch (err) {
+        let msg = err.message || "เกิดข้อผิดพลาด";
+        if (/Invalid login credentials/i.test(msg)) msg = "อีเมลหรือรหัสผ่านไม่ถูกต้อง";
+        if (/User already registered/i.test(msg)) msg = "อีเมลนี้สมัครสมาชิกไว้แล้ว ลองสลับไปแท็บเข้าสู่ระบบครับ";
+        showAuthMessage("❌ " + msg);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = memberSubMode === "signup" ? "สมัครสมาชิกและเริ่มเล่น" : "เข้าสู่ระบบ";
+      }
+    }
+
+    async function updateCurrentDisplayName() {
+      const newName = document.getElementById("editMemberNameInput").value.trim();
+      if (!newName || !currentUser) return;
+      currentUser.displayName = newName.slice(0, 24);
+      document.getElementById("memberBoxName").textContent = currentUser.displayName;
+      if (sbClient && !currentUser.isGuest) {
+        try {
+          await sbClient.auth.updateUser({ data: { display_name: currentUser.displayName } });
+        } catch (e) {}
+      }
+      updateHeaderUserUI();
+      await saveProgressAndSync();
+      document.getElementById("authModal").classList.add("hidden");
+    }
+
+    async function handleLogout() {
+      if (sbClient) {
+        try { await sbClient.auth.signOut(); } catch (e) {}
+      }
+      currentUser = null;
+      progress = { cleared: {}, masteredIdioms: {} };
+      updateHeaderUserUI();
+      renderDashboard();
+      openAuthModal(true);
+    }
+
+    // ===================== LEADERBOARD LOGIC =====================
+    function updateLocalOnlyLeaderboard() {
+      if (!currentUser) {
+        leaderboardRows = [];
+      } else {
+        const stats = computeStats(progress);
+        leaderboardRows = [{
+          id: currentUser.id,
+          display_name: currentUser.displayName,
+          is_guest: currentUser.isGuest,
+          total_stars: stats.totalStars,
+          cleared_count: stats.clearedCount,
+          mastered_idioms_count: stats.masteredCount,
+          zero_hint_count: stats.zeroHintCount,
+          score: stats.score,
+          updated_at: new Date().toISOString()
+        }];
+      }
+      renderLeaderboard();
+    }
+
+    async function fetchLeaderboard(showLoading = false) {
+      const syncBadge = document.getElementById("lbSyncBadge");
+
+      if (!sbClient) {
+        if (syncBadge) {
+          syncBadge.textContent = "โหมดออฟไลน์ (เฉพาะเครื่องนี้)";
+          syncBadge.className = "text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300";
+        }
+        updateLocalOnlyLeaderboard();
+        return;
+      }
+
+      if (showLoading && syncBadge) {
+        syncBadge.textContent = "กำลังอัปเดต...";
+      }
+
+      try {
+        const { data, error } = await sbClient
+          .from("player_profiles")
+          .select("id, display_name, is_guest, total_stars, cleared_count, mastered_idioms_count, zero_hint_count, score, updated_at")
+          .order("score", { ascending: false })
+          .order("total_stars", { ascending: false })
+          .order("updated_at", { ascending: true })
+          .limit(50);
+
+        if (error) throw error;
+        leaderboardRows = data || [];
+        if (syncBadge) {
+          syncBadge.textContent = "🟢 เชื่อมต่อออนไลน์แล้ว";
+          syncBadge.className = "text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300";
+        }
+      } catch (err) {
+        console.warn("Leaderboard fetch error:", err);
+        if (syncBadge) {
+          syncBadge.textContent = "⚠️ โหลดตารางอันดับไม่สำเร็จ";
+          syncBadge.className = "text-[11px] px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-400/30 text-rose-300";
+        }
+        updateLocalOnlyLeaderboard();
+        return;
+      }
+
+      renderLeaderboard();
+    }
+
+    function formatRelativeTime(isoStr) {
+      if (!isoStr) return "-";
+      const diffSec = Math.max(0, Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000));
+      if (diffSec < 60) return "เมื่อสักครู่";
+      if (diffSec < 3600) return `${Math.floor(diffSec / 60)} นาทีที่แล้ว`;
+      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} ชม.ที่แล้ว`;
+      return `${Math.floor(diffSec / 86400)} วันที่แล้ว`;
+    }
+
+    function renderLeaderboard() {
+      const podiumEl = document.getElementById("lbPodium");
+      const tbody = document.getElementById("lbTableBody");
+      const totalEl = document.getElementById("lbTotalPlayers");
+      const heroRankText = document.getElementById("heroRankText");
+
+      totalEl.textContent = `• ผู้เล่นทั้งหมด ${leaderboardRows.length} คน`;
+
+      // Find current user's rank
+      const myIdx = currentUser ? leaderboardRows.findIndex(r => r.id === currentUser.id) : -1;
+      heroRankText.textContent = myIdx >= 0 ? `#${myIdx + 1} (${leaderboardRows[myIdx].score} pts)` : "ยังไม่มีอันดับ";
+
+      // Podium Top 3
+      podiumEl.innerHTML = "";
+      const medals = [
+        { icon: "🥇", label: "อันดับ 1", ring: "from-amber-500/25 to-yellow-500/10 border-amber-400/50" },
+        { icon: "🥈", label: "อันดับ 2", ring: "from-slate-400/20 to-slate-500/10 border-slate-400/40" },
+        { icon: "🥉", label: "อันดับ 3", ring: "from-orange-500/20 to-amber-700/10 border-orange-400/40" }
+      ];
+
+      for (let i = 0; i < 3; i++) {
+        const row = leaderboardRows[i];
+        const m = medals[i];
+        const card = document.createElement("div");
+        card.className = `rounded-2xl p-4 bg-gradient-to-br ${m.ring} border flex items-center justify-between gap-3`;
+        if (row) {
+          const isMe = currentUser && row.id === currentUser.id;
+          card.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="text-3xl shrink-0">${m.icon}</div>
+              <div class="min-w-0">
+                <div class="text-[11px] text-slate-300 font-semibold">${m.label}</div>
+                <div class="font-bold text-white truncate">
+                  ${escapeHtml(row.display_name)} ${isMe ? '<span class="text-[10px] text-indigo-300">(คุณ)</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-300 mt-0.5">
+                  ⭐ ${row.total_stars}/36 • 🃏 ${row.mastered_idioms_count}/36
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-en text-xl font-extrabold text-white">${row.score}</div>
+              <div class="text-[10px] text-slate-300">คะแนน</div>
+            </div>
+          `;
+        } else {
+          card.innerHTML = `
+            <div class="flex items-center gap-3 opacity-55">
+              <div class="text-3xl">${m.icon}</div>
+              <div>
+                <div class="text-[11px] text-slate-400">${m.label}</div>
+                <div class="text-xs text-slate-400">ยังว่างอยู่ — มาชิงอันดับนี้เลย!</div>
+              </div>
+            </div>
+          `;
+        }
+        podiumEl.appendChild(card);
+      }
+
+      // Table Rows
+      tbody.innerHTML = "";
+      if (leaderboardRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-sm text-slate-400">ยังไม่มีผู้เล่นในตารางอันดับ — ลองเล่นด่านแรกเพื่อขึ้นอันดับ 1 เลย!</td></tr>`;
+        return;
+      }
+
+      leaderboardRows.forEach((row, idx) => {
+        const isMe = currentUser && row.id === currentUser.id;
+        const rankBadge = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+        const tr = document.createElement("tr");
+        tr.className = isMe
+          ? "bg-indigo-500/20 font-medium"
+          : "hover:bg-slate-800/40 transition";
+
+        tr.innerHTML = `
+          <td class="py-3 px-4 text-center font-en font-bold text-slate-200">${rankBadge}</td>
+          <td class="py-3 px-4">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-semibold text-white">${escapeHtml(row.display_name)}</span>
+              ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/40 text-indigo-200 font-bold">คุณ</span>' : ''}
+              <span class="text-[10px] px-1.5 py-0.5 rounded-full ${row.is_guest ? 'bg-slate-800 text-slate-400' : 'bg-emerald-500/20 text-emerald-300'}">
+                ${row.is_guest ? 'Guest' : '⭐ Member'}
+              </span>
+            </div>
+          </td>
+          <td class="py-3 px-4 text-right font-en font-extrabold text-cyan-300">${row.score}</td>
+          <td class="py-3 px-4 text-center font-en text-amber-300">${row.total_stars}/36</td>
+          <td class="py-3 px-4 text-center font-en text-emerald-300">${row.cleared_count}/12</td>
+          <td class="py-3 px-4 text-center font-en text-violet-300">${row.mastered_idioms_count}/36</td>
+          <td class="py-3 px-4 text-center font-en text-slate-200">${row.zero_hint_count}</td>
+          <td class="py-3 px-4 text-right text-xs text-slate-400 hidden sm:table-cell">${formatRelativeTime(row.updated_at)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ===================== WEB AUDIO SFX =====================
+    let audioCtx = null;
+    function playSFX(type) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "combo") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.08);
+          osc.frequency.setValueAtTime(783.99, now + 0.16);
+          osc.frequency.setValueAtTime(1046.5, now + 0.24);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+          osc.start(now);
+          osc.stop(now + 0.55);
+        } else if (type === "win") {
+          osc.type = "sine";
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            osc.frequency.setValueAtTime(freq, now + i * 0.1);
+          });
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+          osc.start(now);
+          osc.stop(now + 0.7);
+        } else if (type === "hint") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(620, now + 0.12);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        } else {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(360, now);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        }
+      } catch (e) {}
+    }
+
+    // ===================== TEXT-TO-SPEECH (TTS) =====================
+    const speakRegistry = {};
+    let speakSeq = 0;
+    function registerSpeak(text) {
+      const id = "sp_" + (++speakSeq);
+      speakRegistry[id] = text;
+      return id;
+    }
+    function speakById(id) {
+      if (speakRegistry[id]) speakText(speakRegistry[id]);
+    }
+    function speakText(text, lang = "en-US") {
+      if (!("speechSynthesis" in window) || !text) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = lang;
+        utter.rate = ttsSpeed;
+        const voices = window.speechSynthesis.getVoices();
+        const preferred = voices.find(v => v.lang.startsWith("en-US") && /Google|Samantha|Natural|Microsoft/i.test(v.name))
+                       || voices.find(v => v.lang.startsWith("en"));
+        if (preferred) utter.voice = preferred;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function toggleAutoTTS() {
+      autoTTS = !autoTTS;
+      document.getElementById("ttsToggleBtn").textContent = autoTTS ? "🔊 เสียง: เปิด" : "🔇 เสียง: ปิด";
+      if (!autoTTS && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    }
+
+    function cycleTTSSpeed() {
+      ttsSpeed = ttsSpeed === 1.0 ? 0.85 : 1.0;
+      document.getElementById("ttsSpeedBtn").textContent = ttsSpeed.toFixed(2).replace(/0$/, "") + "x";
+    }
+
+    // ===================== SPEECH-TO-TEXT (MIC) =====================
+    function initSpeechRecognition() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return null;
+      const rec = new SR();
+      rec.lang = "en-US";
+      rec.interimResults = true;
+      rec.continuous = false;
+
+      rec.onstart = () => {
+        isRecording = true;
+        document.getElementById("micBtn").classList.add("bg-rose-600", "border-rose-400", "mic-recording");
+        document.getElementById("micBtn").classList.remove("bg-slate-800");
+        document.getElementById("micStatusLine").classList.remove("hidden");
+      };
+
+      rec.onresult = (event) => {
+        let finalStr = "";
+        let interimStr = "";
+        for (let i = 0; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalStr += transcript;
+          else interimStr += transcript;
+        }
+        document.getElementById("playerInput").value = (finalStr + " " + interimStr).trim();
+      };
+
+      rec.onerror = (e) => {
+        stopRecordingUI();
+        if (e.error === "not-allowed") {
+          alert("กรุณาอนุญาตการใช้ไมโครโฟนในเบราว์เซอร์ (แนะนำเปิดผ่าน Chrome/Edge)");
+        }
+      };
+
+      rec.onend = () => stopRecordingUI();
+      return rec;
+    }
+
+    function stopRecordingUI() {
+      isRecording = false;
+      const btn = document.getElementById("micBtn");
+      btn.classList.remove("bg-rose-600", "border-rose-400", "mic-recording");
+      btn.classList.add("bg-slate-800");
+      document.getElementById("micStatusLine").classList.add("hidden");
+    }
+
+    function toggleSpeechRecognition() {
+      if (!recognition) recognition = initSpeechRecognition();
+      if (!recognition) {
+        alert("เบราว์เซอร์นี้ยังไม่รองรับการรับเสียงพูด กรุณาใช้ Google Chrome / Microsoft Edge หรือพิมพ์คำตอบแทนครับ");
+        return;
+      }
+      if (isRecording) {
+        recognition.stop();
+      } else {
+        try {
+          window.speechSynthesis.cancel();
+          recognition.start();
+        } catch (e) {
+          stopRecordingUI();
+        }
+      }
+    }
+
+    // ===================== DASHBOARD RENDERING =====================
+    function showView(viewName) {
+      ["dashboard", "game", "report"].forEach(v => {
+        document.getElementById("view-" + v).classList.toggle("hidden", v !== viewName);
+      });
+      document.getElementById("navBackBtn").classList.toggle("hidden", viewName === "dashboard");
+      if (viewName === "dashboard") {
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        renderDashboard();
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function confirmExitToDashboard() {
+      if (document.getElementById("view-game").classList.contains("hidden")) {
+        showView("dashboard");
+        return;
+      }
+      if (confirm("ต้องการออกจากด่านนี้กลับไปหน้า Dashboard หรือไม่?")) {
+        showView("dashboard");
+      }
+    }
+
+    function toggleDemoMode() {
+      demoMode = document.getElementById("demoModeToggle").checked;
+      renderDashboard();
+    }
+
+    function switchDashboardTab(tab) {
+      ["tasks", "leaderboard", "vault"].forEach(k => {
+        document.getElementById("dashTab-" + k).classList.toggle("hidden", k !== tab);
+      });
+      const activeCls = "px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white transition";
+      const idleCls = "px-4 py-2 rounded-xl text-sm font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition";
+      document.getElementById("tabTasksBtn").className = tab === "tasks" ? activeCls : idleCls;
+      document.getElementById("tabLeaderboardBtn").className = tab === "leaderboard" ? activeCls : idleCls;
+      document.getElementById("tabVaultBtn").className = tab === "vault" ? activeCls : idleCls;
+
+      if (tab === "vault") renderVault();
+      if (tab === "leaderboard") fetchLeaderboard(true);
+    }
+
+    function isStageUnlocked(task, levelIdx) {
+      if (demoMode || levelIdx === 0) return true;
+      const prevStage = task.levels[levelIdx - 1];
+      return Boolean(progress.cleared[prevStage.id]);
+    }
+
+    function renderDashboardStats() {
+      const s = computeStats(progress);
+      document.getElementById("statStars").textContent = s.totalStars;
+      document.getElementById("barStars").style.width = `${(s.totalStars / 36) * 100}%`;
+      document.getElementById("statCleared").textContent = s.clearedCount;
+      document.getElementById("barCleared").style.width = `${(s.clearedCount / 12) * 100}%`;
+      document.getElementById("statIdioms").textContent = s.masteredCount;
+      document.getElementById("barIdioms").style.width = `${(s.masteredCount / ALL_IDIOMS.length) * 100}%`;
+      document.getElementById("statScore").textContent = s.score;
+      document.getElementById("statZeroHint").textContent = s.zeroHintCount;
+    }
+
+    function renderDashboard() {
+      renderDashboardStats();
+
+      const container = document.getElementById("dashTab-tasks");
+      container.innerHTML = "";
+
+      TASKS.forEach(task => {
+        const taskCleared = task.levels.filter(l => progress.cleared[l.id]).length;
+        const card = document.createElement("div");
+        card.className = "glass rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-indigo-400/40 transition";
+
+        let levelsHtml = "";
+        task.levels.forEach((lvl, idx) => {
+          const unlocked = isStageUnlocked(task, idx);
+          const rec = progress.cleared[lvl.id];
+          const starsStr = rec ? "⭐".repeat(rec.stars) + "☆".repeat(3 - rec.stars) : "☆☆☆";
+          const diffColor = lvl.diff === "Easy"
+            ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/30"
+            : lvl.diff === "Medium"
+              ? "bg-amber-500/20 text-amber-300 border-amber-400/30"
+              : "bg-rose-500/20 text-rose-300 border-rose-400/30";
+
+          levelsHtml += `
+            <button ${unlocked ? `onclick="startStage('${task.id}', '${lvl.id}')"` : "disabled"}
+              class="w-full text-left p-3 rounded-xl border transition flex items-center justify-between gap-3 ${
+                unlocked
+                  ? "bg-slate-900/70 hover:bg-slate-800 border-slate-700 hover:border-indigo-400/50 cursor-pointer"
+                  : "bg-slate-900/30 border-slate-800 opacity-55 cursor-not-allowed"
+              }">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-en text-[11px] font-bold px-2 py-0.5 rounded-md border ${diffColor}">
+                    LV.${lvl.level} ${lvl.diff}
+                  </span>
+                  <span class="text-xs font-semibold text-white truncate">${lvl.title}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-2">
+                  <span>🃏 ${lvl.idioms.map(i => i.phrase).join(" • ")}</span>
+                </div>
+              </div>
+              <div class="shrink-0 text-right">
+                ${unlocked
+                  ? `<div class="text-xs tracking-tighter">${starsStr}</div>
+                     <div class="text-[11px] ${rec?.zeroHint ? 'text-cyan-300' : 'text-indigo-300'} font-medium mt-0.5">
+                       ${rec?.zeroHint ? '🏆 0-Hint' : (rec ? 'เล่นซ้ำ' : 'เริ่มเล่น →')}
+                     </div>`
+                  : `<div class="text-base">🔒</div>`
+                }
+              </div>
+            </button>
+          `;
+        });
+
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${task.color} flex items-center justify-center text-2xl shadow-lg shrink-0">
+                  ${task.emoji}
+                </div>
+                <div>
+                  <span class="font-en text-[11px] font-bold uppercase tracking-wider text-indigo-300">${task.enTitle}</span>
+                  <h3 class="font-bold text-white text-base leading-snug">${task.title}</h3>
+                  <p class="text-xs text-slate-400">คู่สนทนา: ${task.npcName} (${task.npcRole})</p>
+                </div>
+              </div>
+              <span class="text-xs font-en font-bold px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-200 shrink-0">
+                ${taskCleared}/3
+              </span>
+            </div>
+            <p class="text-xs text-slate-300 mt-3 leading-relaxed">${task.description}</p>
+          </div>
+          <div class="space-y-2">${levelsHtml}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function setVaultFilter(f) {
+      vaultFilter = f;
+      ["all", "mastered", "locked"].forEach(k => {
+        document.getElementById("vf-" + k).className = k === f
+          ? "px-3 py-1.5 rounded-lg bg-indigo-600 text-white"
+          : "px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300";
+      });
+      renderVault();
+    }
+
+    function renderVault() {
+      const q = (document.getElementById("vaultSearch").value || "").toLowerCase().trim();
+      const grid = document.getElementById("vaultGrid");
+      grid.innerHTML = "";
+
+      const filtered = ALL_IDIOMS.filter(item => {
+        const isMastered = Boolean(progress.masteredIdioms[item.phrase.toLowerCase()]);
+        if (vaultFilter === "mastered" && !isMastered) return false;
+        if (vaultFilter === "locked" && isMastered) return false;
+        if (q && !item.phrase.toLowerCase().includes(q) && !item.meaning.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center text-sm text-slate-400 py-8">ไม่พบสำนวนที่ค้นหา</div>`;
+        return;
+      }
+
+      filtered.forEach(item => {
+        const isMastered = Boolean(progress.masteredIdioms[item.phrase.toLowerCase()]);
+        const el = document.createElement("div");
+        el.className = `rounded-xl p-4 border transition ${
+          isMastered ? "bg-violet-500/10 border-violet-400/40" : "bg-slate-900/60 border-slate-700/70"
+        }`;
+        el.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="font-en font-bold text-sm text-white">${item.phrase}</span>
+              <div class="text-xs text-indigo-300 mt-0.5">${item.meaning}</div>
+            </div>
+            <button onclick="speakById('${registerSpeak(item.phrase)}')" title="ฟังเสียงอ่าน"
+              class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-indigo-600 text-sm flex items-center justify-center shrink-0 transition">
+              🔊
+            </button>
+          </div>
+          <p class="font-en text-[11px] text-slate-300 italic mt-2 bg-slate-950/50 rounded-lg p-2">"${item.example}"</p>
+          <div class="flex items-center justify-between mt-2.5 text-[10px]">
+            <span class="text-slate-400">${item.taskTitle} (LV.${item.levelNum})</span>
+            <span class="${isMastered ? 'text-emerald-400 font-semibold' : 'text-slate-500'}">
+              ${isMastered ? '✅ ใช้เป็นแล้ว' : 'ยังไม่เคยใช้'}
+            </span>
+          </div>
+        `;
+        grid.appendChild(el);
+      });
+    }
+
+    async function resetAllProgress() {
+      if (confirm("ต้องการรีเซ็ตดาวและประวัติการผ่านด่านของคุณใช่หรือไม่? (ไม่กระทบผู้เล่นคนอื่น)")) {
+        progress = { cleared: {}, masteredIdioms: {} };
+        await saveProgressAndSync();
+        renderDashboard();
+      }
+    }
+
+    // ===================== GAMEPLAY LOGIC =====================
+    function startStage(taskId, stageId) {
+      if (!currentUser) {
+        openAuthModal(true);
+        return;
+      }
+      currentTask = TASKS.find(t => t.id === taskId);
+      currentStage = currentTask.levels.find(l => l.id === stageId);
+      if (!currentTask || !currentStage) return;
+
+      trust = currentStage.startTrust;
+      patience = currentStage.startPatience;
+      turn = 1;
+      usedIdiomsMap = {};
+      nativeUpgrades = [];
+      totalHintsUsedStage = 0;
+      currentHints = { ...currentStage.initialHints };
+      currentHintLevelRevealed = 0;
+      chatHistory = [];
+      isWaitingAI = false;
+
+      document.getElementById("npcEmoji").textContent = currentTask.emoji;
+      document.getElementById("npcMoodBadge").textContent = "😐";
+      document.getElementById("gameLevelBadge").textContent = `LV.${currentStage.level} ${currentStage.diff}`;
+      document.getElementById("gameStageTitle").textContent = currentStage.title;
+      document.getElementById("gameNpcRole").textContent = `${currentTask.npcName} — ${currentTask.npcRole}`;
+      document.getElementById("gameGoalText").textContent = `🎯 ${currentStage.goalTh}`;
+      document.getElementById("maxTurnsDisplay").textContent = currentStage.maxTurns;
+      document.getElementById("coachTipBox").classList.add("hidden");
+      document.getElementById("playerInput").value = "";
+
+      updateMetersUI();
+      renderIdiomCards();
+      resetHintDrawerUI();
+
+      const chatLog = document.getElementById("chatLog");
+      chatLog.innerHTML = `
+        <div class="bg-indigo-500/10 border border-indigo-400/30 rounded-xl p-3.5 text-xs text-indigo-100 leading-relaxed">
+          <div class="font-bold text-indigo-300 mb-1">🎬 สถานการณ์ด่านนี้:</div>
+          ${currentStage.scenarioTh}
+        </div>
+      `;
+
+      chatHistory.push({ role: "assistant", text: currentStage.openingEn });
+      appendChatBubble("npc", currentStage.openingEn, currentStage.openingTh);
+
+      showView("game");
+      if (autoTTS) setTimeout(() => speakText(currentStage.openingEn), 350);
+    }
+
+    function updateMetersUI() {
+      trust = Math.max(0, Math.min(100, Math.round(trust)));
+      patience = Math.max(0, Math.min(100, Math.round(patience)));
+      document.getElementById("trustVal").textContent = `${trust}%`;
+      document.getElementById("trustBar").style.width = `${trust}%`;
+      document.getElementById("patienceVal").textContent = `${patience}%`;
+      document.getElementById("patienceBar").style.width = `${patience}%`;
+      document.getElementById("turnCounter").textContent = turn;
+    }
+
+    function updateNpcMood(emotion) {
+      const map = { happy: "😊", impressed: "🤩", neutral: "😐", skeptical: "🤨", angry: "😠" };
+      document.getElementById("npcMoodBadge").textContent = map[emotion] || "😐";
+    }
+
+    function renderIdiomCards() {
+      const list = document.getElementById("idiomCardsList");
+      list.innerHTML = "";
+      let usedCount = 0;
+
+      currentStage.idioms.forEach(item => {
+        const isUsed = Boolean(usedIdiomsMap[item.phrase.toLowerCase()]);
+        if (isUsed) usedCount++;
+
+        const card = document.createElement("div");
+        card.className = `rounded-xl p-3.5 border transition ${
+          isUsed
+            ? "bg-emerald-500/15 border-emerald-400/50"
+            : "bg-slate-900/70 border-slate-700 hover:border-violet-400/50"
+        }`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-en font-bold text-sm ${isUsed ? 'text-emerald-300' : 'text-white'}">${item.phrase}</span>
+                ${isUsed ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/30 text-emerald-200 font-bold">✓ ใช้แล้ว</span>' : ''}
+              </div>
+              <div class="text-xs text-violet-300 mt-0.5">${item.meaning}</div>
+            </div>
+            <button onclick="speakById('${registerSpeak(item.phrase)}')" title="ฟังเสียงสำนวน"
+              class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-indigo-600 text-xs flex items-center justify-center shrink-0 transition">
+              🔊
+            </button>
+          </div>
+          <p class="font-en text-[11px] text-slate-400 italic mt-2 leading-snug">Ex: "${item.example}"</p>
+        `;
+        list.appendChild(card);
+      });
+
+      document.getElementById("usedCardsCount").textContent = `${usedCount}/${currentStage.idioms.length}`;
+    }
+
+    function appendChatBubble(sender, textEn, textTh = "") {
+      const chatLog = document.getElementById("chatLog");
+      const wrap = document.createElement("div");
+      const msgId = "msg-" + Math.random().toString(36).slice(2, 9);
+
+      if (sender === "npc") {
+        wrap.className = "flex items-start gap-2.5 animate-pop";
+        wrap.innerHTML = `
+          <div class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shrink-0 mt-0.5">
+            ${currentTask.emoji}
+          </div>
+          <div class="max-w-[85%] bg-slate-800/90 border border-slate-700 rounded-2xl rounded-tl-sm px-4 py-3">
+            <div class="text-[11px] font-semibold text-indigo-300 mb-1">${currentTask.npcName}</div>
+            <div class="font-en text-sm text-white leading-relaxed">${escapeHtml(textEn)}</div>
+            ${textTh ? `<div id="th-${msgId}" class="hidden text-xs text-slate-300 mt-2 pt-2 border-t border-slate-700/80">${escapeHtml(textTh)}</div>` : ""}
+            <div class="flex items-center gap-2 mt-2">
+              <button onclick="speakById('${registerSpeak(textEn)}')"
+                class="text-[11px] px-2 py-0.5 rounded-md bg-slate-900/80 hover:bg-indigo-600 text-slate-300 hover:text-white transition">
+                🔊 ฟังเสียง
+              </button>
+              ${textTh ? `<button onclick="document.getElementById('th-${msgId}').classList.toggle('hidden')"
+                class="text-[11px] px-2 py-0.5 rounded-md bg-slate-900/80 hover:bg-slate-700 text-slate-300 transition">
+                🇹🇭 แปลไทย
+              </button>` : ""}
+            </div>
+          </div>
+        `;
+      } else {
+        wrap.className = "flex justify-end animate-pop";
+        wrap.innerHTML = `
+          <div class="max-w-[85%] bg-gradient-to-br from-indigo-600 to-violet-600 rounded-2xl rounded-tr-sm px-4 py-3 shadow-lg shadow-indigo-900/30">
+            <div class="text-[11px] font-semibold text-indigo-200 mb-0.5 text-right">${escapeHtml(currentUser ? currentUser.displayName : "คุณ")}</div>
+            <div class="font-en text-sm text-white leading-relaxed">${escapeHtml(textEn)}</div>
+          </div>
+        `;
+      }
+
+      chatLog.appendChild(wrap);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function showTypingBubble() {
+      const chatLog = document.getElementById("chatLog");
+      const el = document.createElement("div");
+      el.id = "typingBubble";
+      el.className = "flex items-center gap-2.5";
+      el.innerHTML = `
+        <div class="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-lg shrink-0">
+          ${currentTask.emoji}
+        </div>
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl px-4 py-2.5 text-xs text-slate-300">
+          ${currentTask.npcName} กำลังคิดคำตอบ...
+        </div>
+      `;
+      chatLog.appendChild(el);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function removeTypingBubble() {
+      const el = document.getElementById("typingBubble");
+      if (el) el.remove();
+    }
+
+    function triggerComboBanner(idiomsList) {
+      const banner = document.getElementById("comboBanner");
+      const label = idiomsList.length > 1 ? `🔥 DOUBLE IDIOM COMBO! (${idiomsList.join(" + ")})` : `🔥 IDIOM COMBO! "${idiomsList[0]}"`;
+      banner.firstElementChild.textContent = label;
+      banner.classList.remove("hidden", "animate-combo");
+      void banner.offsetWidth;
+      banner.classList.add("animate-combo");
+      playSFX("combo");
+      setTimeout(() => banner.classList.add("hidden"), 2300);
+    }
+
+    // ===================== PROGRESSIVE 3-LEVEL HINTS =====================
+    function resetHintDrawerUI() {
+      currentHintLevelRevealed = 0;
+      document.getElementById("hintsContainer").innerHTML = "";
+      document.getElementById("hintsContainer").classList.add("hidden");
+      document.getElementById("hintCounterBadge").textContent = `ใช้ไป ${totalHintsUsedStage} ครั้ง`;
+      const btn = document.getElementById("requestHintBtn");
+      btn.disabled = false;
+      btn.textContent = "ขอคำใบ้ระดับ 1 (ไอเดียภาษาไทย)";
+    }
+
+    function revealNextHint() {
+      if (currentHintLevelRevealed >= 3) return;
+      currentHintLevelRevealed++;
+      totalHintsUsedStage++;
+      playSFX("hint");
+
+      const container = document.getElementById("hintsContainer");
+      container.classList.remove("hidden");
+      document.getElementById("hintCounterBadge").textContent = `ใช้ไป ${totalHintsUsedStage} ครั้ง`;
+
+      const item = document.createElement("div");
+      item.className = "rounded-lg p-2.5 text-xs animate-pop border";
+
+      if (currentHintLevelRevealed === 1) {
+        item.className += " bg-amber-500/10 border-amber-400/30 text-amber-100";
+        item.innerHTML = `<strong class="text-amber-300">ระดับ 1 — ไอเดียการตอบ:</strong> ${escapeHtml(currentHints.level1_th || "อธิบายเหตุผลอย่างสุภาพและเสนอทางออกที่ชัดเจน")}`;
+        document.getElementById("requestHintBtn").textContent = "ขอคำใบ้ระดับ 2 (คีย์เวิร์ดภาษาอังกฤษ)";
+      } else if (currentHintLevelRevealed === 2) {
+        const kws = Array.isArray(currentHints.level2_keywords) ? currentHints.level2_keywords : ["sorry", "explain", "solution"];
+        item.className += " bg-indigo-500/10 border-indigo-400/30 text-indigo-100";
+        item.innerHTML = `<strong class="text-indigo-300">ระดับ 2 — คีย์เวิร์ดช่วยแต่งประโยค:</strong> <span class="font-en">${kws.map(k => `<code class="px-1.5 py-0.5 rounded bg-slate-800 text-indigo-200 mx-0.5">${escapeHtml(k)}</code>`).join(" ")}</span>`;
+        document.getElementById("requestHintBtn").textContent = "ขอคำใบ้ระดับ 3 (โครงสร้างเติมคำ)";
+      } else if (currentHintLevelRevealed === 3) {
+        item.className += " bg-violet-500/10 border-violet-400/30 text-violet-100";
+        item.innerHTML = `<strong class="text-violet-300">ระดับ 3 — โครงสร้างประโยค (ฝึกพิมพ์/พูดเติมคำเอง):</strong> <div class="font-en italic mt-1 text-white select-none">${escapeHtml(currentHints.level3_template || "I understand, and I'm really sorry. Could we [your idea] using [idiom]?")}</div>`;
+        const btn = document.getElementById("requestHintBtn");
+        btn.textContent = "เปิดคำใบ้ครบ 3 ระดับแล้ว";
+        btn.disabled = true;
+      }
+
+      container.appendChild(item);
+    }
+
+    // ===================== PLAYER SUBMISSION & SERVER AI PROXY =====================
+    function handleInputKeydown(e) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        submitPlayerReply();
+      }
+    }
+
+    async function submitPlayerReply() {
+      if (isWaitingAI) return;
+      const input = document.getElementById("playerInput");
+      const text = input.value.trim();
+      if (!text) return;
+
+      if (isRecording && recognition) recognition.stop();
+
+      input.value = "";
+      isWaitingAI = true;
+      document.getElementById("sendBtn").disabled = true;
+
+      playSFX("pop");
+      appendChatBubble("player", text);
+      chatHistory.push({ role: "user", text });
+      showTypingBubble();
+
+      let aiData = null;
+
+      if (serverConfig.aiReady) {
+        try {
+          aiData = await callServerAI();
+        } catch (err) {
+          console.warn("Server /api/chat error, falling back to offline engine:", err);
+          aiData = runOfflineSmartEngine(text, `⚠️ AI ชั่วคราวไม่ว่าง (${err.message}) ระบบจึงสลับเป็นโหมดสำรองในเทิร์นนี้`);
+        }
+      } else {
+        await new Promise(r => setTimeout(r, 600));
+        aiData = runOfflineSmartEngine(text);
+      }
+
+      removeTypingBubble();
+      await applyTurnOutcome(text, aiData);
+
+      isWaitingAI = false;
+      document.getElementById("sendBtn").disabled = false;
+    }
+
+    async function callServerAI() {
+      const targetIdioms = currentStage.idioms.map(i => `"${i.phrase}" (${i.meaning})`).join(", ");
+      const remainingIdioms = currentStage.idioms.filter(i => !usedIdiomsMap[i.phrase.toLowerCase()]).map(i => i.phrase);
+
+      const systemPrompt = `You are roleplaying as ${currentTask.npcName} (${currentTask.npcRole}) in an interactive English speaking game for Thai high school students ("Idiom Bluff: Everyday Talk").
+
+Scenario: ${currentStage.title} — ${currentStage.scenarioTh}
+Current Turn: ${turn} of ${currentStage.maxTurns}
+Current Trust: ${trust}/100 (Player needs ${currentStage.level === 1 ? 80 : 85} to win)
+Current Patience: ${patience}/100 (If 0, player loses)
+Player's Idiom Cards in hand: ${targetIdioms}
+Unused Idioms remaining: ${remainingIdioms.join(", ") || "None (all used!)"}
+
+Instructions:
+1. Stay completely in character as ${currentTask.npcName}. Respond naturally in everyday conversational English (2-3 sentences max) to what the player actually said.
+2. Evaluate if the player used any of the target Idiom Cards (exact or slightly conjugated form like "bit the bullet", "dropped the ball", "on the same page") AND whether it made sense in context.
+3. Adjust trust_delta (-20 to +35) and patience_delta (-25 to +15). Give strong positive trust (+20 to +35) if they respond persuasively AND use an idiom naturally! If they speak gibberish, rude, or misuse an idiom badly, react skeptically in character and lower trust/patience.
+4. Provide a concise, encouraging coach_tip_th in Thai.
+5. Provide a "native_upgrade" comparing the player's actual sentence with a smoother, natural native-speaker version plus a brief Thai explanation.
+6. Generate NEW progressive "hints" tailored specifically to help the player answer YOUR new reply on the next turn (DO NOT give a complete answer):
+   - level1_th: Thai strategic idea for what to say next
+   - level2_keywords: 4-5 helpful English keywords/short phrases
+   - level3_template: A fill-in-the-blank English sentence frame with blanks like _____ so the student must still compose it themselves.
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "reply_en": "string",
+  "reply_th": "string",
+  "emotion": "happy | impressed | neutral | skeptical | angry",
+  "trust_delta": number,
+  "patience_delta": number,
+  "used_idioms": [
+    { "phrase": "exact target idiom phrase from list", "correct_context": boolean }
+  ],
+  "coach_tip_th": "string",
+  "native_upgrade": {
+    "original": "string",
+    "upgraded": "string",
+    "reason_th": "string"
+  },
+  "hints": {
+    "level1_th": "string",
+    "level2_keywords": ["string"],
+    "level3_template": "string"
+  }
+}`;
+
+      const contents = chatHistory.map(m => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.text }]
+      }));
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ systemPrompt, contents })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    // ===================== OFFLINE SMART FALLBACK ENGINE =====================
+    function runOfflineSmartEngine(playerText, extraNotice = "") {
+      const lower = playerText.toLowerCase();
+      const matched = [];
+
+      currentStage.idioms.forEach(item => {
+        const words = item.phrase.toLowerCase().split(/\s+/).filter(w => w.length > 2 && !["the", "for", "and", "you"].includes(w));
+        const exact = lower.includes(item.phrase.toLowerCase());
+        const stemMatch = words.length >= 2 && words.every(w => lower.includes(w.slice(0, Math.max(3, w.length - 1))));
+        if (exact || stemMatch) {
+          matched.push({ phrase: item.phrase, correct_context: true });
+        }
+      });
+
+      const wordCount = playerText.split(/\s+/).filter(Boolean).length;
+      let trustDelta = wordCount >= 7 ? 14 : (wordCount >= 4 ? 8 : -5);
+      let patienceDelta = wordCount >= 5 ? 0 : -12;
+
+      if (matched.length > 0) {
+        trustDelta += matched.length * 18;
+        patienceDelta += 6;
+      }
+
+      const isPolite = /(sorry|please|thank|understand|promise|honest|appreciate|help|fair)/i.test(lower);
+      if (isPolite) trustDelta += 6;
+
+      let replyEn = "";
+      let replyTh = "";
+      let emotion = "neutral";
+
+      if (matched.length > 0) {
+        emotion = "impressed";
+        replyEn = `Hmm, okay — I appreciate how clearly you put that! Using "${matched[0].phrase}" actually shows you're taking this seriously. Tell me how we should move forward from here.`;
+        replyTh = `อืม โอเค — ฉันชอบที่เธอสื่อสารได้ชัดเจนนะ การใช้คำว่า "${matched[0].phrase}" ทำให้เห็นว่าเธอจริงจังกับเรื่องนี้ ลองบอกสิว่าเราควรจัดการเรื่องนี้ต่อยังไงดี`;
+      } else if (wordCount < 4) {
+        emotion = "skeptical";
+        replyEn = `Wait, that's all you have to say? You're going to have to explain a bit more than that if you want me to agree.`;
+        replyTh = `เดี๋ยวนะ มีแค่นั้นเหรอ? เธอต้องอธิบายให้ชัดเจนกว่านี้หน่อยนะถ้าอยากให้ฉันยอมตกลง`;
+      } else {
+        emotion = "neutral";
+        replyEn = `I hear what you're saying, and that's fair enough. Still, I'm not completely convinced yet — what's your concrete plan?`;
+        replyTh = `ฉันเข้าใจที่เธอบอกนะ ก็ฟังขึ้นอยู่ แต่ฉันยังไม่ค่อยมั่นใจร้อยเปอร์เซ็นต์ — แผนที่ชัดเจนของเธอคืออะไรล่ะ?`;
+      }
+
+      const unused = currentStage.idioms.filter(i => !usedIdiomsMap[i.phrase.toLowerCase()] && !matched.some(m => m.phrase === i.phrase));
+      const nextIdiom = unused[0] ? unused[0].phrase : currentStage.idioms[0].phrase;
+
+      const tip = extraNotice
+        ? extraNotice
+        : matched.length > 0
+          ? `เยี่ยมมาก! คุณใช้สำนวน "${matched.map(m => m.phrase).join(", ")}" ได้อย่างมีประสิทธิภาพ`
+          : `ลองขยายประโยคให้ชัดขึ้น และแทรกสำนวน "${nextIdiom}" ลงไปในเทิร์นหน้าเพื่อรับโบนัสความเชื่อใจ!`;
+
+      return {
+        reply_en: replyEn,
+        reply_th: replyTh,
+        emotion,
+        trust_delta: trustDelta,
+        patience_delta: patienceDelta,
+        used_idioms: matched,
+        coach_tip_th: tip,
+        native_upgrade: {
+          original: playerText,
+          upgraded: matched.length > 0
+            ? `I completely understand your point. Honestly, ${playerText.charAt(0).toLowerCase() + playerText.slice(1)}`
+            : `I really appreciate your patience — to be honest, I'd love to ${nextIdiom} so we can solve this smoothly.`,
+          reason_th: "เพิ่มคำเชื่อมแสดงความเข้าใจ (เช่น I completely understand / I appreciate your patience) จะช่วยให้โทนการเจรจาฟังดูสุภาพและเหมือนเจ้าของภาษามากขึ้น"
+        },
+        hints: {
+          level1_th: `เสนอทางออกหรือคำสัญญาที่ชัดเจนเพื่อปิดดีล และลองใส่สำนวน "${nextIdiom}"`,
+          level2_keywords: ["concrete plan", "I promise", "solve this", nextIdiom],
+          level3_template: `Here is my plan: I will _____ so we can ${nextIdiom} and make this work.`
+        }
+      };
+    }
+
+    async function applyTurnOutcome(playerText, data) {
+      const newlyUsed = [];
+      if (Array.isArray(data.used_idioms)) {
+        data.used_idioms.forEach(item => {
+          if (item.correct_context) {
+            const matchedCard = currentStage.idioms.find(c => c.phrase.toLowerCase() === (item.phrase || "").toLowerCase());
+            if (matchedCard && !usedIdiomsMap[matchedCard.phrase.toLowerCase()]) {
+              usedIdiomsMap[matchedCard.phrase.toLowerCase()] = true;
+              progress.masteredIdioms[matchedCard.phrase.toLowerCase()] = true;
+              newlyUsed.push(matchedCard.phrase);
+            }
+          }
+        });
+      }
+
+      if (newlyUsed.length > 0) {
+        triggerComboBanner(newlyUsed);
+        renderIdiomCards();
+        saveProgressAndSync();
+      }
+
+      if (data.native_upgrade && data.native_upgrade.upgraded) {
+        nativeUpgrades.push({
+          original: data.native_upgrade.original || playerText,
+          upgraded: data.native_upgrade.upgraded,
+          reason_th: data.native_upgrade.reason_th || ""
+        });
+      }
+
+      trust += Number(data.trust_delta || 0);
+      patience += Number(data.patience_delta || 0);
+      updateNpcMood(data.emotion);
+
+      chatHistory.push({ role: "assistant", text: data.reply_en });
+      appendChatBubble("npc", data.reply_en, data.reply_th);
+      if (autoTTS) speakText(data.reply_en);
+
+      if (data.coach_tip_th) {
+        document.getElementById("coachTipText").textContent = data.coach_tip_th;
+        document.getElementById("coachTipBox").classList.remove("hidden");
+      }
+
+      if (data.hints) currentHints = data.hints;
+      resetHintDrawerUI();
+
+      const targetTrust = currentStage.level === 1 ? 80 : 85;
+      updateMetersUI();
+
+      if (trust >= targetTrust) {
+        setTimeout(() => finishStage(true), 1200);
+        return;
+      }
+      if (patience <= 0 || turn >= currentStage.maxTurns) {
+        setTimeout(() => finishStage(false), 1200);
+        return;
+      }
+
+      turn++;
+      updateMetersUI();
+    }
+
+    // ===================== STAGE COMPLETION & REPORT =====================
+    async function finishStage(isWin) {
+      const usedCount = Object.keys(usedIdiomsMap).length;
+      let stars = 0;
+      if (isWin) {
+        stars = 1;
+        if (usedCount >= 1) stars = 2;
+        if (usedCount >= 2 || (usedCount >= 1 && totalHintsUsedStage === 0)) stars = 3;
+
+        const prev = progress.cleared[currentStage.id];
+        progress.cleared[currentStage.id] = {
+          stars: Math.max(stars, prev?.stars || 0),
+          zeroHint: Boolean(prev?.zeroHint || totalHintsUsedStage === 0)
+        };
+        playSFX("win");
+        await saveProgressAndSync();
+      }
+
+      document.getElementById("reportResultIcon").textContent = isWin ? "🎉" : "😅";
+      document.getElementById("reportTitle").textContent = isWin ? "ภารกิจสำเร็จ! เจรจาได้เนียนมาก" : "ยังไม่สำเร็จในรอบนี้ ลองใหม่อีกครั้งนะ!";
+      document.getElementById("reportSubtitle").textContent = `${currentTask.title} — LV.${currentStage.level}: ${currentStage.title}`;
+      document.getElementById("reportStarsRow").textContent = isWin ? ("⭐".repeat(stars) + "☆".repeat(3 - stars)) : "☆☆☆";
+
+      document.getElementById("independentBadge").classList.toggle("hidden", !(isWin && totalHintsUsedStage === 0));
+      document.getElementById("repTrust").textContent = `${trust}%`;
+      document.getElementById("repIdioms").textContent = `${usedCount}/${currentStage.idioms.length}`;
+      document.getElementById("repHints").textContent = `${totalHintsUsedStage}`;
+
+      const idiomsBox = document.getElementById("reportIdiomsList");
+      idiomsBox.innerHTML = "";
+      currentStage.idioms.forEach(item => {
+        const ok = Boolean(usedIdiomsMap[item.phrase.toLowerCase()]);
+        const div = document.createElement("div");
+        div.className = `rounded-xl p-3.5 border ${ok ? "bg-emerald-500/10 border-emerald-400/40" : "bg-slate-900/60 border-slate-700"}`;
+        div.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-en font-bold text-sm text-white">${item.phrase}</span>
+            <span class="text-xs">${ok ? "✅ สำเร็จ" : "➖ ยังไม่ได้ใช้"}</span>
+          </div>
+          <div class="text-xs text-slate-300 mt-1">${item.meaning}</div>
+        `;
+        idiomsBox.appendChild(div);
+      });
+
+      const upBox = document.getElementById("reportUpgradesList");
+      upBox.innerHTML = "";
+      if (nativeUpgrades.length === 0) {
+        upBox.innerHTML = `<div class="text-xs text-slate-400">ยังไม่มีข้อมูลเปรียบเทียบประโยคในรอบนี้</div>`;
+      } else {
+        nativeUpgrades.forEach((u, idx) => {
+          const div = document.createElement("div");
+          div.className = "rounded-xl p-4 bg-slate-900/70 border border-slate-700/80 space-y-2";
+          div.innerHTML = `
+            <div class="text-[11px] font-semibold text-slate-400">เทิร์นที่ ${idx + 1}</div>
+            <div class="text-xs"><span class="text-rose-300 font-semibold">คุณพูด:</span> <span class="font-en text-slate-200">"${escapeHtml(u.original)}"</span></div>
+            <div class="flex items-start justify-between gap-2 text-xs bg-emerald-500/10 border border-emerald-400/30 rounded-lg p-2.5">
+              <div>
+                <span class="text-emerald-300 font-semibold">Native Upgrade:</span>
+                <span class="font-en text-white font-medium">"${escapeHtml(u.upgraded)}"</span>
+              </div>
+              <button onclick="speakById('${registerSpeak(u.upgraded)}')" class="shrink-0 px-2 py-1 rounded bg-slate-800 hover:bg-indigo-600 text-xs transition">🔊</button>
+            </div>
+            ${u.reason_th ? `<div class="text-[11px] text-indigo-200">💡 ${escapeHtml(u.reason_th)}</div>` : ""}
+          `;
+          upBox.appendChild(div);
+        });
+      }
+
+      const nextBtn = document.getElementById("nextStageBtn");
+      const curIdx = currentTask.levels.findIndex(l => l.id === currentStage.id);
+      nextBtn.classList.toggle("hidden", !(isWin && curIdx < currentTask.levels.length - 1));
+
+      showView("report");
+    }
+
+    function replayCurrentStage() {
+      if (currentTask && currentStage) startStage(currentTask.id, currentStage.id);
+    }
+
+    function playNextStage() {
+      if (!currentTask || !currentStage) return;
+      const idx = currentTask.levels.findIndex(l => l.id === currentStage.id);
+      if (idx >= 0 && idx < currentTask.levels.length - 1) {
+        startStage(currentTask.id, currentTask.levels[idx + 1].id);
+      } else {
+        showView("dashboard");
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // ===================== INITIALIZE =====================
+    window.addEventListener("DOMContentLoaded", () => {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.getVoices();
+      }
+      initApp();
+    });
+  </script>
+</body>
+</html>
